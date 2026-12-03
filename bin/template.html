@@ -185,7 +185,17 @@
   .s-comeBackLater .quip { font-size: 5.1cqw; max-width: 74cqw; }
 
   /* ==== slide: shareCard ==== */
-  .s-shareCard { background: linear-gradient(165deg, #FF2E93 0%, #2A0E8F 100%); --ink: #fff; --pop: #C6FF3D; }
+  .s-shareCard { background: linear-gradient(160deg, #00B8E6 0%, #6A12F0 60%, #C4106A 100%); --ink: #fff; --pop: #C6FF3D;
+    align-items: center; justify-content: flex-start; padding-top: 11cqw; gap: 2.8cqw; }
+  .s-shareCard .sh1 { width: 60.5cqw; height: 60.5cqw; left: -21cqw; top: 14cqw; background: #C6FF3D; border-radius: 50%; opacity: .9; }
+  .s-shareCard .sh2 { width: 46.5cqw; height: 46.5cqw; right: -16.3cqw; bottom: 14cqw; background: #FFE14D; border-radius: 11.6cqw; transform: rotate(20deg); opacity: .9; }
+  .s-shareCard .wrap { font-size: 7.9cqw; letter-spacing: -.03em; font-weight: 900; }
+  .s-shareCard canvas { width: 55cqw; height: auto; border-radius: 2.8cqw; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); transform: rotate(-2deg); }
+  .s-shareCard .btns { display: flex; flex-direction: column; gap: 2.3cqw; width: 76.7cqw; margin-top: 3.3cqw; }
+  .s-shareCard button { height: 12cqw; border: 0; border-radius: 999px; font: inherit; font-weight: 900; font-size: 4.2cqw; cursor: pointer;
+    background: #C6FF3D; color: #12001F; }
+  .s-shareCard button.alt { border: .7cqw solid #fff; background: rgba(18, 0, 31, .55); color: #fff; }
+  .s-shareCard .note { font-size: 2.8cqw; font-weight: 700; }
 
   /* ==== end of slide CSS ==== */
 </style>
@@ -550,9 +560,168 @@
   }
 
   // ==== slide: shareCard ====
-  function slideShareCard(stats) { return null; }
+  function slideShareCard(stats) {
+    var s = slideShell('shareCard');
+    addShapes(s, 2);
+    var preview = drawCard(stats.card, 1080, 1920); // the same canvas the 9:16 download saves, scaled by CSS
+    function download(w, h, file) {
+      var c = w === 1080 && h === 1920 ? preview : drawCard(stats.card, w, h);
+      c.toBlob(function (blob) {
+        if (!blob) return;
+        var url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = file;
+        a.click(); // a detached link: the click never reaches the player
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }, 'image/png');
+    }
+    var b916 = el('button', null, 'Download 9:16'), b11 = el('button', 'alt', 'Download 1:1');
+    b916.type = b11.type = 'button';
+    b916.addEventListener('click', function () { download(1080, 1920, 'cc-unwrapped-9x16.png'); });
+    b11.addEventListener('click', function () { download(1080, 1080, 'cc-unwrapped-1x1.png'); });
+    var btns = el('div', 'btns');
+    btns.append(b916, b11);
+    s.append(el('div', 'wrap', 'THAT’S A WRAP.'), preview, btns, el('div', 'note', 'PNG saved on your machine. Nothing is uploaded.'));
+    return s;
+  }
 
   // ==== end of slides ====
+
+  // ==== card renderer: draws the Share Card on a <canvas> from stats.card alone ====
+  // drawCard(card, w, h) is the only reader of the card object. It never sees stats, so no Roast, project name or Prompt text can reach the image.
+  var CARD_FONT = '"Arial Black", "Helvetica Neue", Arial, system-ui, -apple-system, "Segoe UI", sans-serif';
+  var CARD_LAYOUT = {
+    tall:   { grad: [165, .5], padX: 80, padT: 110, padB: 90, gap: 44, pill: 40, pillX: 26, pillY: 14, archTop: 90, arch: 124, gridTop: 40,
+              cols: 2, tGap: 24, tX: 36, tY: 34, tR: 36, tVal: 92, tLines: 56, tLbl: 30, line: 58, cmd: 44, aff: 28 },
+    square: { grad: [150, .55], padX: 72, padT: 64, padB: 56, gap: 26, pill: 30, pillX: 22, pillY: 10, archTop: 22, arch: 104, gridTop: 10,
+              cols: 3, tGap: 16, tX: 24, tY: 22, tR: 28, tVal: 62, tLines: 36, tLbl: 24, line: 44, cmd: 34, aff: 24 }
+  };
+  function cardFont(c, weight, px, track) { c.font = weight + ' ' + Math.round(px) + 'px ' + CARD_FONT; c.letterSpacing = (track * px).toFixed(1) + 'px'; }
+  function cardHour(h) { return (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? 'am' : 'pm'); }
+  // The largest size <= px at which text fits maxW on one line (floor 12px); leaves the font set at that size.
+  function cardFit(c, weight, px, track, text, maxW) {
+    cardFont(c, weight, px, track);
+    while (px > 12 && c.measureText(text).width > maxW) { px -= 2; cardFont(c, weight, px, track); }
+    return px;
+  }
+  // Greedy word wrap at the current font; a single word wider than maxW is hard-broken.
+  function cardWrap(c, text, maxW) {
+    var lines = [], cur = '';
+    String(text).split(/\s+/).forEach(function (word) {
+      if (!word) return;
+      var t = cur ? cur + ' ' + word : word;
+      if (cur && c.measureText(t).width > maxW) { lines.push(cur); cur = word; } else cur = t;
+      while (cur.length > 1 && c.measureText(cur).width > maxW) {
+        var k = cur.length - 1;
+        while (k > 1 && c.measureText(cur.slice(0, k)).width > maxW) k--;
+        lines.push(cur.slice(0, k)); cur = cur.slice(k);
+      }
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  // CSS-angle linear-gradient: 0deg points up, 90deg right; the line spans the box's projection.
+  function cardGradient(c, w, h, deg, mid) {
+    var a = deg * Math.PI / 180, sx = Math.sin(a), sy = -Math.cos(a), len = Math.abs(w * sx) + Math.abs(h * sy);
+    var g = c.createLinearGradient(w / 2 - sx * len / 2, h / 2 - sy * len / 2, w / 2 + sx * len / 2, h / 2 + sy * len / 2);
+    g.addColorStop(0, '#FF2E93'); g.addColorStop(mid, '#7A1BFF'); g.addColorStop(1, '#1B0A5C');
+    return g;
+  }
+  function drawCard(card, w, h) {
+    var canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    var c = canvas.getContext('2d'), tall = h > w, L = CARD_LAYOUT[tall ? 'tall' : 'square'];
+    var iw = w - 2 * L.padX;
+    c.textBaseline = 'middle';
+    c.fillStyle = cardGradient(c, w, h, L.grad[0], L.grad[1]);
+    c.fillRect(0, 0, w, h);
+
+    // abstract shapes (artboard geometry; CSS borders there add to the box size)
+    var bs = tall ? 640 : 420;
+    c.fillStyle = '#C6FF3D'; c.beginPath();
+    c.roundRect(w + (tall ? 220 : 130) - bs, tall ? -150 : -120, bs, bs,
+      [[.58, .45], [.42, .56], [.61, .44], [.39, .55]].map(function (r) { return { x: r[0] * bs, y: r[1] * bs }; }));
+    c.fill();
+    c.strokeStyle = '#00E5FF'; c.lineWidth = tall ? 70 : 46; c.beginPath();
+    if (tall) c.arc(130, 920, 245, 0, 7); else c.arc(66, 784, 153, 0, 7);
+    c.stroke();
+    if (tall) {
+      c.save(); c.translate(870, 1350); c.rotate(18 * Math.PI / 180); c.globalAlpha = .9; c.fillStyle = '#FFE14D';
+      c.beginPath(); c.roundRect(-150, -150, 300, 300, 70); c.fill(); c.restore();
+    }
+
+    // kicker pill
+    var kick = 'CLAUDE CODE UNWRAPPED ' + card.year, y = L.padT;
+    var ps = cardFit(c, 800, L.pill, .14, kick, iw - 2 * L.pillX), pw = c.measureText(kick).width + 2 * L.pillX, ph = ps * 1.15 + 2 * L.pillY;
+    c.fillStyle = '#12001F'; c.beginPath(); c.roundRect(L.padX, y, pw, ph, ph / 2); c.fill();
+    c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(kick, L.padX + L.pillX, y + ph / 2);
+    var pillBottom = y + ph;
+
+    // footer: command left, disclaimer right, bottom-anchored
+    var cmdPx = L.cmd, affPx = L.aff, cmd = 'npx cc-unwrapped', aff = 'not affiliated with Anthropic';
+    cardFont(c, 900, cmdPx, 0);
+    var cmdW = c.measureText(cmd).width;
+    cardFit(c, 700, affPx, 0, aff, iw - cmdW - 24); affPx = parseInt(c.font.match(/(\d+)px/)[1], 10);
+    var footTop = h - L.padB - Math.max(cmdPx, affPx) * 1.15, footMid = h - L.padB - Math.max(cmdPx, affPx) * 1.15 / 2;
+    c.fillStyle = '#C6FF3D'; cardFont(c, 900, cmdPx, 0); c.fillText(cmd, L.padX, footMid);
+    c.fillStyle = '#fff'; cardFont(c, 700, affPx, 0); c.textAlign = 'right'; c.fillText(aff, w - L.padX, footMid); c.textAlign = 'left';
+
+    // Card Line, bottom-anchored above the footer; shrinks past 3 lines
+    var linePx = L.line, lineLines;
+    for (;;) {
+      cardFont(c, 800, linePx, 0); lineLines = cardWrap(c, card.cardLine, iw);
+      if (lineLines.length <= 3 || linePx <= 28) break;
+      linePx -= 4;
+    }
+    var lineH = lineLines.length * linePx * 1.1, lineTop = footTop - L.gap - lineH;
+    c.fillStyle = '#fff'; cardFont(c, 800, linePx, 0);
+    lineLines.forEach(function (t, n) { c.fillText(t, L.padX, lineTop + (n + .5) * linePx * 1.1); });
+
+    // six stat tiles
+    var tiles = [
+      [fmtInt(card.prompts), 'prompts', '#C6FF3D'],
+      [fmtInt(card.activeHours) + 'h', 'with Claude', '#C6FF3D'],
+      [cardHour(card.peakHour), 'peak hour', '#FFE14D'],
+      [card.topTool, 'top tool', '#FFE14D'],
+      [card.topModel, 'top model', '#00E5FF'],
+      [null, 'lines', '#00E5FF']
+    ];
+    var cols = L.cols, rows = 6 / cols, tw = (iw - (cols - 1) * L.tGap) / cols, th = 2 * L.tY + L.tVal + 6 + L.tLbl * 1.15;
+    var gridH = rows * th + (rows - 1) * L.tGap;
+
+    // Archetype: uppercase, last line in lime, shrunk until it fits between the pill and the tiles
+    var archTop = pillBottom + L.gap + L.archTop;
+    var archMax = lineTop - L.gap - gridH - L.gridTop - L.gap - archTop;
+    var archPx = L.arch, archLines;
+    for (;;) {
+      cardFont(c, 900, archPx, -.04); archLines = cardWrap(c, String(card.archetype).toUpperCase(), iw);
+      if (archLines.length * archPx * .92 <= archMax || archPx <= 32) break;
+      archPx -= 4;
+    }
+    archLines.forEach(function (t, n) {
+      c.fillStyle = n === archLines.length - 1 ? '#C6FF3D' : '#fff';
+      c.fillText(t, L.padX, archTop + (n + .5) * archPx * .92);
+    });
+    var gridY = archTop + archLines.length * archPx * .92 + L.gap + L.gridTop;
+
+    tiles.forEach(function (t, n) {
+      var tx = L.padX + (n % cols) * (tw + L.tGap), ty = gridY + Math.floor(n / cols) * (th + L.tGap), mid = ty + L.tY + L.tVal / 2;
+      c.fillStyle = 'rgba(18, 0, 31, .88)'; c.beginPath(); c.roundRect(tx, ty, tw, th, L.tR); c.fill();
+      c.textAlign = 'left';
+      if (t[0] === null) { // lines +/-: "+48k" cyan, "-31k" pink, on one line
+        var plus = '+' + fmtCompact(card.linesAdded), minus = '-' + fmtCompact(card.linesRemoved), px = L.tLines;
+        cardFont(c, 900, px, -.03);
+        while (px > 12 && c.measureText(plus + ' ' + minus).width > tw - 2 * L.tX) { px -= 2; cardFont(c, 900, px, -.03); }
+        c.fillStyle = t[2]; c.fillText(plus, tx + L.tX, mid);
+        c.fillStyle = '#FF7AB6'; c.fillText(minus, tx + L.tX + c.measureText(plus + ' ').width, mid);
+      } else {
+        cardFit(c, 900, L.tVal, -.03, String(t[0]), tw - 2 * L.tX);
+        c.fillStyle = t[2]; c.fillText(String(t[0]), tx + L.tX, mid);
+      }
+      c.fillStyle = '#fff'; cardFont(c, 700, L.tLbl, 0);
+      c.fillText(t[1], tx + L.tX, ty + L.tY + L.tVal + 6 + L.tLbl * 1.15 / 2);
+    });
+    return canvas;
+  }
 
   // ==== registry: the 15 Slides in spec order plus come-back-later ====
   // build: stats -> DOM node, or null for an empty slot (skipped). shows: stats -> boolean.
