@@ -391,6 +391,42 @@ function statWords(stats, c, st) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Fallback Archetype rules (pipeline stage 5)
+// ---------------------------------------------------------------------------------------------
+
+// Ordered: first match wins, the last always matches. Card Lines use aggregate numbers only (never Prompt
+// text or project names) and stay under 90 chars for any realistic count. Titles are at most 40 chars.
+const hourLabel = (h) => `${h % 12 || 12}${h < 12 ? 'AM' : 'PM'}`;
+const pct = (x) => `${Math.round(x * 100)}%`;
+const bashShare = (s) => s.tools.find((t) => t.name === 'Bash')?.share ?? 0;
+const swearCount = (s) => Object.values(s.words.swears).reduce((a, b) => a + b, 0);
+const FALLBACK_RULES = [
+  { title: 'THE 2AM REFACTORER', when: (s) => s.peakHour <= 4,
+    line: (s) => `Peak hour ${hourLabel(s.peakHour)}. Go to bed, you feral goblin, the code will still be shit tomorrow.` },
+  { title: 'THE DIPLOMAT', when: (s) => s.words.please / s.prompts > 0.1,
+    line: (s) => `Said please ${s.words.please}x. It's a language model, you absolute softie.` },
+  { title: 'THE BACKSEAT DRIVER', when: (s) => s.sessions > 0 && s.interrupts / s.sessions > 3,
+    line: (s) => `${s.interrupts} Interrupts. Let the damn thing finish a sentence for once.` },
+  { title: 'THE SHELL GOBLIN', when: (s) => bashShare(s) > 0.5,
+    line: (s) => `${pct(bashShare(s))} of your tool calls are Bash. Fuck GUIs, fuck guardrails.` },
+  { title: 'THE POTTY MOUTH', when: (s) => swearCount(s) / s.prompts > 0.1,
+    line: (s) => `${swearCount(s)} swears in ${s.prompts} Prompts. Your mother would be so fucking proud.` },
+  { title: 'THE TRUST-ISSUES TYRANT', when: (s) => s.rejections / s.prompts > 0.15,
+    line: (s) => `Rejected ${s.rejections} tool calls. Claude is trying its best, you paranoid prick.` },
+  { title: 'THE NOVELIST', when: (s) => s.longestPromptChars > 2000,
+    line: (s) => `One ${s.longestPromptChars}-char Prompt. It's a chat box, not your fucking memoir.` },
+  { title: 'THE SUSPICIOUSLY NORMAL ONE', when: () => true,
+    line: (s) => `${s.prompts} Prompts, no vices. Boring as shit, or hiding something.` },
+];
+
+// Needs at least one Prompt: with none, the zeroed stats must not trip a rule (peakHour 0 reads as 12AM).
+function fallbackArchetype(stats) {
+  if (stats.prompts === 0) return { title: FALLBACK_RULES.at(-1).title, cardLine: 'No Prompts yet. Say something, coward.' };
+  const rule = FALLBACK_RULES.find((r) => r.when(stats));
+  return { title: rule.title, cardLine: rule.line(stats) };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Roaster (pipeline stages 3-5): added by the roast tickets
 // ---------------------------------------------------------------------------------------------
 
@@ -457,6 +493,8 @@ async function main() {
   }, stats.skipped, onProgress);
   stats.range = rangeTracker.range();
   agg.finish();
+  stats.archetype = { ...fallbackArchetype(stats), source: 'fallback' };
+  stats.roast = null;
 
   writeFileSync(values.out, buildPage(stats));
   const secs = ((Date.now() - started) / 1000).toFixed(1);
