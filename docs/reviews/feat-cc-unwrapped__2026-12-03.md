@@ -108,3 +108,18 @@ UI:
 - Every transcript or model string reaches the page through `textContent`, and `buildPage` writes each `<` as `\u003c`. The Share Card reads only the 10 fields of `stats.card`, built from a named allowlist, as is call 1's input.
 - The roaster falls back on every failure path traced: missing binary, timeout, oversized output, non-zero exit, and bad or missing JSON. It spawns with an argument array and no shell, and removes its temp folder.
 - Streaks and day counts use UTC midnights of local dates, so they hold across daylight-saving changes. The terminal copy and the claude flag set match the spec exactly, with tests asserting both.
+
+## Round 1 delta
+
+Fix commit `81af8f9` (`fix: review round 1`), re-reviewed with `git diff 3b64983..81af8f9`. Gate at `81af8f9`: `tests 55, pass 55, fail 0`, EXIT 0 (log `gate-round1.log`). Real-data run: `Done: 1,582 files in 18.3s` without the Roast and 25.3 s with it; `stats.models` holds families and the card holds exactly its 10 fields.
+
+All 8 Important findings are fixed. The re-reviewer mutated a scratch copy for each new test and every one failed when its behaviour was removed (`pass 54, fail 1`). Finding 6 was resolved by measurement: readline takes 16.0 s of 18.6 s and `JSON.parse` under 1 s, so the earlier 54 s and 62.3 s came from machine load and a cold disk cache, and a parse filter would not help.
+
+New findings in the fix diff:
+- [Minor] `bin/cc-unwrapped.js:474`. `modelFamily` mapped the real `claude-fable-*` and `claude-mythos-*` ids to "Other". Fixed in the follow-up commit, with a test.
+- [Minor] `bin/cc-unwrapped.js:529`. The env strip also removed `CLAUDE_CODE_OAUTH_TOKEN` and the Bedrock, Vertex and Foundry switches, so env-authenticated users would always fall back. Fixed in the follow-up commit with a keep-list, with a test.
+- [Minor] A username or home folder name that is a common word (for example `admin`) rejects any Card Line containing it. The cost is a false fallback only. Left as is.
+- [Nit] The stderr tail keeps ANSI codes. It is the CLI's own stderr and never echoes stdin.
+- [Nit] `test/core.test.js:94` leaves temp folders behind. No test covers the one-name-per-Session rule or `fmtPerDay`.
+
+Verdict after round 1: no Critical or Important findings remain. The fix loop stops here.
