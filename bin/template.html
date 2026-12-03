@@ -65,18 +65,45 @@
 
   /* ==== slide: prompts ==== */
   .s-prompts { background: linear-gradient(165deg, #C6FF3D 0%, #2EE6A6 100%); --ink: #12001F; --pop: #C6FF3D; }
+  .s-prompts .sh1 { width: 70cqw; height: 70cqw; right: -25.6cqw; bottom: -14cqw; background: #FF2E93; border-radius: 44% 56% 38% 62% / 55% 40% 60% 45%; }
+  .s-prompts .sh2 { width: 44cqw; height: 44cqw; left: -16cqw; top: 21cqw; background: #7A1BFF; border-radius: 50%; }
+  .s-prompts .sh3 { width: 21cqw; height: 21cqw; right: 9.3cqw; top: 18.6cqw; border: 3.7cqw solid #12001F; border-radius: 50%; box-sizing: border-box; }
+  .s-prompts, .s-activeHours, .s-busiestDay { padding-top: 0; }
 
   /* ==== slide: activeHours ==== */
   .s-activeHours { background: linear-gradient(165deg, #FFE14D 0%, #FF7A1A 100%); --ink: #12001F; --pop: #FFE14D; }
+  .s-activeHours .sh1 { width: 66cqw; height: 66cqw; right: -20cqw; top: 16cqw; background: #FF2E93; border-radius: 50%; }
+  .s-activeHours .sh2 { width: 30cqw; height: 30cqw; left: -8cqw; top: 40cqw; background: #7A1BFF; border-radius: 7cqw; transform: rotate(20deg); }
+  .s-activeHours .sh3 { width: 18cqw; height: 18cqw; left: 40cqw; top: 22cqw; border: 3.7cqw solid #12001F; border-radius: 50%; box-sizing: border-box; }
 
   /* ==== slide: peakHour ==== */
-  .s-peakHour { background: linear-gradient(165deg, #2A0E8F 0%, #7A1BFF 100%); --ink: #fff; --pop: #C6FF3D; }
+  .s-peakHour { background: linear-gradient(170deg, #3A1BFF 0%, #0B5BEA 60%, #12009A 100%); --ink: #fff; --pop: #FFE14D; gap: 3.3cqw; }
+  .s-peakHour .sh1 { width: 60.5cqw; height: 60.5cqw; right: -21cqw; top: 11.6cqw; background: #FF2E93; border-radius: 50%; }
+  .s-peakHour .sh2 { width: 35cqw; height: 35cqw; left: -9.3cqw; bottom: -7cqw; background: #00E5FF; border-radius: 40% 60% 55% 45% / 50% 40% 60% 50%; }
+  .s-peakHour .hero { color: #FFE14D; font-size: 26cqw; line-height: .85; }
+  .heat { background: rgba(10, 0, 60, .55); border-radius: 4.2cqw; padding: 3.3cqw 2.8cqw 2.3cqw; }
+  .heat .hrow { display: flex; align-items: center; gap: 1cqw; margin-bottom: .7cqw; }
+  .heat .hday { width: 6cqw; font-size: 2.6cqw; font-weight: 700; }
+  .heat .cells { flex: 1; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: .5cqw; }
+  .heat .cells i { display: block; height: 3cqw; border-radius: .7cqw; background: rgba(255, 255, 255, .14); }
+  .heat .cells i.h1 { background: #7C8CFF; } .heat .cells i.h2 { background: #B9C2FF; }
+  .heat .cells i.h3 { background: #FFC23D; } .heat .cells i.h4 { background: #FFE14D; }
+  .heat .axis { display: flex; justify-content: space-between; margin: 1.4cqw 0 0 7cqw; font-size: 2.6cqw; font-weight: 700; }
 
   /* ==== slide: longest ==== */
   .s-longest { background: linear-gradient(165deg, #00E5FF 0%, #2A6BFF 100%); --ink: #0A0030; --pop: #00E5FF; }
+  .s-longest .sh1 { width: 56cqw; height: 56cqw; right: -18cqw; top: 15cqw; background: #FFE14D; border-radius: 58% 42% 61% 39% / 45% 56% 44% 55%; }
+  .s-longest .sh2 { width: 26cqw; height: 26cqw; left: -7cqw; top: 20cqw; border: 5cqw solid #FF2E93; border-radius: 50%; box-sizing: border-box; }
+  .s-longest .ctr + .vs + .ctr { background: var(--ink); color: var(--pop); }
+  .s-longest .ctr b { font-size: 12cqw; white-space: nowrap; }
+  .s-longest .ctr span { font-size: 5cqw; }
 
   /* ==== slide: busiestDay ==== */
   .s-busiestDay { background: linear-gradient(165deg, #FF2E93 0%, #FF7A1A 100%); --ink: #fff; --pop: #FFE14D; }
+  .s-busiestDay .sh1 { width: 64cqw; height: 64cqw; right: -22cqw; top: 14cqw; background: #C6FF3D; border-radius: 48% 52% 60% 40% / 50% 45% 55% 50%; }
+  .s-busiestDay .sh2 { width: 30cqw; height: 30cqw; left: -8cqw; top: 44cqw; border: 5cqw solid #00E5FF; border-radius: 50%; box-sizing: border-box; }
+  .s-busiestDay .hero { color: #FFE14D; }
+  .s-busiestDay .tag { color: #FF2E93; background: #fff; }
 
   /* ==== slide: tools ==== */
   .s-tools { background: linear-gradient(165deg, #FFD60A 0%, #FF5A1F 100%); --ink: #12001F; --pop: #FFD60A; }
@@ -223,19 +250,86 @@
   }
 
   // ==== slide: prompts ====
-  function slidePrompts(stats) { return null; }
+  // Big counts: 6+ digits go compact ("482k") so the hero fits the 9:16 column.
+  function big(n) { return n >= 100000 ? fmtCompact(n) : fmtInt(n); }
+  function slidePrompts(stats) {
+    var n = stats.prompts;
+    var quip = n < 1000 ? 'Only ' + fmtInt(n) + ' prompts. Claude barely knows you, you commitment-phobic bastard.'
+      : n < 10000 ? 'Claude has heard from you more than your mum has. Fucking call her.'
+      : fmtInt(n) + ' prompts. Touch grass, you absolute lunatic.';
+    var s = slideShell('prompts');
+    addShapes(s, 3);
+    s.appendChild(layoutHero({ kicker: 'Prompts', number: big(n), label: 'prompts across ' + big(stats.sessions) + ' sessions.',
+      tag: fmtCompact(stats.promptsPerDay) + ' a day.', quip: quip }));
+    return s;
+  }
 
   // ==== slide: activeHours ====
-  function slideActiveHours(stats) { return null; }
+  function slideActiveHours(stats) {
+    var h = stats.activeHours;
+    var quip = h < 50 ? fmtInt(h) + ' hours. A hobby. Cute. Come back when you stop being a coward.'
+      : h < 500 ? fmtInt(h) + ' hours. That’s not a hobby, that’s a second job with no pay.'
+      : fmtInt(h) + ' hours. Your family has filed a missing-person report, you absolute disaster.';
+    var perDay = stats.range.daysKept > 0 ? Math.round(h / stats.range.daysKept * 10) / 10 : 0;
+    var s = slideShell('activeHours');
+    addShapes(s, 3);
+    s.appendChild(layoutHero({ kicker: 'Active hours', number: big(h), label: 'hours with Claude.',
+      tag: (perDay >= 100 ? fmtCompact(perDay) : perDay) + ' h a day.', quip: quip }));
+    return s;
+  }
 
   // ==== slide: peakHour ====
-  function slidePeakHour(stats) { return null; }
+  function fmtHour(h) { return (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? ' AM' : ' PM'); }
+  function slidePeakHour(stats) {
+    var h = stats.peakHour, t = fmtHour(h);
+    var quip = (h >= 22 || h <= 4) ? 'Your peak hour was ' + t + '. Nothing good happens at ' + t + '. Except, apparently, refactors. Go the fuck to sleep.'
+      : h <= 11 ? 'Peak hour ' + t + '. A morning person. Nobody likes you, you smug bastard.'
+      : 'Peak hour ' + t + '. Office hours. How fucking boring.';
+    var max = 0;
+    stats.heatmap.forEach(function (r) { r.forEach(function (v) { if (v > max) max = v; }); });
+    var heat = el('div', 'heat');
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (day, d) {
+      var row = el('div', 'hrow'), cells = el('div', 'cells');
+      stats.heatmap[d].forEach(function (v) { cells.appendChild(el('i', 'h' + (max ? Math.min(4, Math.floor(v / max * 4.6)) : 0))); });
+      row.append(el('div', 'hday', day), cells);
+      heat.appendChild(row);
+    });
+    var axis = el('div', 'axis');
+    ['12a', '6a', '12p', '6p', '11p'].forEach(function (l) { axis.appendChild(el('span', null, l)); });
+    heat.appendChild(axis);
+    var s = slideShell('peakHour');
+    addShapes(s, 2);
+    s.append(el('div', 'kicker', 'Peak hour'), el('div', 'hero', t), heat, el('div', 'quip', quip));
+    return s;
+  }
 
   // ==== slide: longest ====
-  function slideLongest(stats) { return null; }
+  function fmtDur(min) { return min < 60 ? Math.round(min) + 'm' : Math.floor(min / 60) + 'h ' + Math.round(min % 60) + 'm'; }
+  function slideLongest(stats) {
+    var m = stats.longestSession.minutes, d = fmtDur(m), st = stats.longestStreakDays;
+    var quip = m < 60 ? d + '. Your longest session was a coffee break. Commit to something, you coward.'
+      : m < 360 ? d + '. A long film’s worth of arguing with a robot.'
+      : d + '. That’s not a session, that’s a fucking shift.';
+    var s = slideShell('longest');
+    addShapes(s, 2);
+    s.appendChild(layoutCounters({ kicker: 'Longest run',
+      counters: [{ label: 'session', value: d }, { label: 'streak', value: st + (st === 1 ? ' day' : ' days') }],
+      footer: 'Longest session was on ' + fmtDay(stats.longestSession.date) + '.', quip: quip }));
+    return s;
+  }
 
   // ==== slide: busiestDay ====
-  function slideBusiestDay(stats) { return null; }
+  function slideBusiestDay(stats) {
+    var p = stats.busiestDay.prompts, day = fmtDay(stats.busiestDay.date);
+    var quip = p < 50 ? day + '. Your best day was that feeble. Pathetic, but consistent.'
+      : p < 200 ? day + '. Whatever broke that day, we hope it was worth it.'
+      : day + '. Someone fucked up production, didn’t they.';
+    var s = slideShell('busiestDay');
+    addShapes(s, 2);
+    s.appendChild(layoutHero({ kicker: 'Busiest day', number: day, label: big(p) + ' prompts in one day.',
+      tag: stats.promptsPerDay > 0 ? (Math.round(p / stats.promptsPerDay * 10) / 10) + 'x normal.' : null, quip: quip }));
+    return s;
+  }
 
   // ==== slide: tools ====
   function slideTools(stats) { return null; }
