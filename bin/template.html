@@ -34,7 +34,7 @@
   .ctrs.grid { display: grid; grid-template-columns: 1fr 1fr; }
   .ctr { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; border-radius: 4.6cqw; padding: 1.4cqw 4.2cqw;
     background: var(--pop, #fff); color: var(--ink, #000); min-width: 0; }
-  .ctr:nth-child(even) { background: var(--ink); color: var(--pop, #fff); }
+  .ctr.alt { background: var(--ink); color: var(--pop, #fff); }
   .ctrs.grid .ctr { flex-direction: column; align-items: flex-start; padding: 3cqw 4cqw; }
   .ctr b { font-size: 21cqw; letter-spacing: -.04em; line-height: 1; font-weight: 900; }
   .ctrs.grid .ctr b { font-size: 13cqw; }
@@ -107,18 +107,36 @@
 
   /* ==== slide: tools ==== */
   .s-tools { background: linear-gradient(165deg, #FFD60A 0%, #FF5A1F 100%); --ink: #12001F; --pop: #FFD60A; }
+  .s-tools .sh1 { width: 56cqw; height: 56cqw; right: -18.6cqw; top: 9.3cqw; background: #FF2E93; border-radius: 55% 45% 40% 60% / 50% 55% 45% 50%; }
+  .s-tools .sh2 { width: 30cqw; height: 30cqw; left: -9.3cqw; top: 14cqw; border: 5cqw solid #7A1BFF; border-radius: 50%; box-sizing: border-box; }
+  .s-tools .hero, .s-models .hero { white-space: pre-line; font-size: 17.7cqw; line-height: .9; }
 
   /* ==== slide: code ==== */
   .s-code { background: linear-gradient(165deg, #2EE6A6 0%, #0A8F6A 100%); --ink: #031A12; --pop: #2EE6A6; }
+  .s-code .sh1 { width: 58cqw; height: 58cqw; right: -19cqw; top: 12cqw; background: #FFE14D; border-radius: 50%; }
+  .s-code .sh2 { width: 28cqw; height: 28cqw; left: -8cqw; top: 36cqw; background: #FF2E93; border-radius: 7cqw; transform: rotate(18deg); }
+  .s-code .ctr b { font-size: 12cqw; white-space: nowrap; }
+  .s-code .ctr span { font-size: 5cqw; }
 
   /* ==== slide: languages ==== */
   .s-languages { background: linear-gradient(165deg, #7A1BFF 0%, #FF2E93 100%); --ink: #fff; --pop: #C6FF3D; }
 
   /* ==== slide: models ==== */
   .s-models { background: linear-gradient(165deg, #FFE14D 0%, #FF2E93 100%); --ink: #1A0014; --pop: #FFE14D; }
+  .s-models .sh1 { width: 60cqw; height: 60cqw; right: -20cqw; top: 10cqw; background: #7A1BFF; border-radius: 48% 52% 60% 40% / 50% 45% 55% 50%; }
+  .s-models .sh2 { width: 26cqw; height: 26cqw; left: -7cqw; top: 30cqw; background: #00E5FF; border-radius: 7cqw; transform: rotate(22deg); }
 
   /* ==== slide: tokens ==== */
-  .s-tokens { background: linear-gradient(165deg, #00E5FF 0%, #7A1BFF 100%); --ink: #fff; --pop: #00E5FF; }
+  .s-tokens { background: linear-gradient(160deg, #4A1BFF 0%, #0B5BEA 100%); --ink: #fff; --pop: #C6FF3D; gap: 2.8cqw; }
+  .s-tokens .sh1 { width: 65cqw; height: 65cqw; right: -23cqw; top: 7cqw; background: #FF2E93; border-radius: 50%; }
+  .s-tokens .sh2 { width: 46cqw; height: 46cqw; left: -16cqw; bottom: 28cqw; background: #00E5FF; border-radius: 62% 38% 46% 54% / 48% 60% 40% 52%; opacity: .9; }
+  .s-tokens .hero { font-size: 26cqw; line-height: .85; }
+  .s-tokens .bill { display: flex; align-items: center; gap: 3.7cqw; background: rgba(10, 0, 60, .6); border-radius: 4.6cqw; padding: 3.3cqw 3.7cqw; }
+  .s-tokens .ring { flex: none; width: 21cqw; height: 21cqw; border-radius: 50%; display: grid; place-items: center;
+    background: conic-gradient(var(--pop) calc(var(--p) * 1%), rgba(255, 255, 255, .22) 0); }
+  .s-tokens .ring span { width: 15cqw; height: 15cqw; border-radius: 50%; display: grid; place-items: center; background: #0B1D8A; font-size: 4.6cqw; font-weight: 900; }
+  .s-tokens .usd { font-size: 10cqw; letter-spacing: -.03em; color: var(--pop); line-height: 1; font-weight: 900; }
+  .s-tokens .bill small { display: block; font-size: 3.3cqw; font-weight: 700; margin-top: 1cqw; }
 
   /* ==== slide: swears ==== */
   .s-swears { background: linear-gradient(165deg, #FF4D8D 0%, #FF9A1F 100%); --ink: #1A0014; --pop: #C6FF3D; }
@@ -200,7 +218,7 @@
     var box = el('div', 'ctrs' + (grid ? ' grid' : ''));
     o.counters.forEach(function (c, i) {
       if (!grid && i > 0) box.appendChild(el('div', 'vs', 'VS'));
-      var d = el('div', 'ctr');
+      var d = el('div', i % 2 ? 'ctr alt' : 'ctr'); // .alt, not :nth-child(even): the VS divider is a sibling
       d.append(el('span', null, c.label), el('b', null, c.value));
       box.appendChild(d);
     });
@@ -332,19 +350,78 @@
   }
 
   // ==== slide: tools ====
-  function slideTools(stats) { return null; }
+  function slideTools(stats) {
+    var t = stats.tools;
+    if (!t.length) return null;
+    var top = t[0], pct = Math.round(top.share * 100);
+    var quip = pct >= 50 ? top.name + ', ' + pct + '%. Over half of everything Claude did. One trick, no shame, you fucking one-note.'
+      : top.name === 'Bash' ? 'Bash, ' + pct + '%. You didn’t hire an AI pair programmer, you hired a very expensive terminal.'
+      : top.name + ', ' + pct + '%. Not even Bash. You’re the weird one, and we’re all fucking noticing.';
+    var s = slideShell('tools');
+    addShapes(s, 2);
+    s.appendChild(layoutBars({ kicker: 'Top tools', headline: top.name + '\n' + pct + '%',
+      rows: t.map(function (x, i) { return { label: '#' + (i + 1) + '  ' + x.name, text: Math.round(x.share * 100) + '%', value: x.share }; }),
+      quip: quip }));
+    return s;
+  }
 
   // ==== slide: code ====
-  function slideCode(stats) { return null; }
+  function slideCode(stats) {
+    var a = stats.lines.added, r = stats.lines.removed, net = a - r;
+    var fmt = function (n) { return n >= 100000 ? fmtCompact(n) : fmtInt(n); };
+    var sign = net < 0 ? '-' : '+';
+    var quip = net < 0 ? 'You deleted ' + fmtInt(-net) + ' more lines than you wrote. Finally, someone with fucking taste.'
+      : a > 0 && net / a < 0.3 ? '+' + fmtInt(a) + ' / -' + fmtInt(r) + '. Net positive. Barely. Mostly you and Claude rewriting each other’s shit.'
+      : 'Net ' + sign + fmtInt(Math.abs(net)) + ' lines. Somebody has to review that, and we both know it won’t be you.';
+    var s = slideShell('code');
+    addShapes(s, 2);
+    s.appendChild(layoutCounters({ kicker: 'Lines of code',
+      counters: [{ label: 'added', value: '+' + fmt(a) }, { label: 'removed', value: '-' + fmt(r) }],
+      footer: stats.prs > 0 ? fmtInt(stats.prs) + (stats.prs === 1 ? ' pull request.' : ' pull requests.') : null, quip: quip }));
+    return s;
+  }
 
   // ==== slide: languages ====
   function slideLanguages(stats) { return null; }
 
   // ==== slide: models ====
-  function slideModels(stats) { return null; }
+  function slideModels(stats) {
+    var m = stats.models;
+    if (!m.length) return null;
+    var top = m[0], pct = Math.round(top.share * 100);
+    var quip = top.name === 'Haiku' ? pct + '% Haiku. Cheap, fast and occasionally wrong. Like your last ex.'
+      : pct >= 80 ? pct + '% ' + top.name + '. Money is a social construct, you reckless bastard.'
+      : pct >= 50 ? pct + '% ' + top.name + '. Mostly the good stuff. Your wallet is fucking weeping.'
+      : 'No model above ' + pct + '%. Indecisive prick. Pick one and commit.';
+    var s = slideShell('models');
+    addShapes(s, 2);
+    s.appendChild(layoutBars({ kicker: 'Model split', headline: top.name + '\n' + pct + '%',
+      rows: m.map(function (x) { return { label: x.name, text: Math.round(x.share * 100) + '%', value: x.share }; }),
+      quip: quip }));
+    return s;
+  }
 
   // ==== slide: tokens ====
-  function slideTokens(stats) { return null; }
+  function fmtAsOf(iso) { var p = iso.split('-'); return Number(p[2]) + '-' + MONTHS[Number(p[1]) - 1] + '-' + p[0]; }
+  function slideTokens(stats) {
+    var t = stats.tokens, c = stats.apiCost, rate = Math.round(t.cacheHitRate * 100);
+    var quip = t.cacheRead < 1e9 ? fmtCompact(t.cacheRead) + ' tokens read from cache. Claude has barely met your codebase, and it’s still not impressed.'
+      : t.cacheRead < 1e11 ? 'Claude has read your codebase more times than you have. Including the first time, you lazy shit.'
+      : fmtCompact(t.cacheRead) + ' tokens. That’s not context, that’s a fucking restraining order.';
+    var ring = el('div', 'ring');
+    ring.style.setProperty('--p', rate);
+    ring.appendChild(el('span', null, rate + '%'));
+    var cost = el('div');
+    cost.append(el('div', 'usd', '$' + (c.usd >= 100000 ? fmtCompact(c.usd) : fmtInt(c.usd))),
+      el('small', null, 'at API list prices'), el('small', null, 'as of ' + fmtAsOf(c.asOf)), el('small', null, 'cache hit rate ' + rate + '%'));
+    if (c.unpricedModels > 0) cost.appendChild(el('small', null, c.unpricedModels + (c.unpricedModels === 1 ? ' model' : ' models') + ' not priced, so the real figure is higher.'));
+    var bill = el('div', 'bill');
+    bill.append(ring, cost);
+    var s = slideShell('tokens');
+    addShapes(s, 2);
+    s.append(el('div', 'kicker', 'Tokens'), el('div', 'hero', fmtCompact(t.cacheRead)), el('div', 'label', 'cache-read tokens'), bill, el('div', 'quip', quip));
+    return s;
+  }
 
   // ==== slide: swears ====
   function slideSwears(stats) { return null; }
