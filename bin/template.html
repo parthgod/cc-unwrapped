@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code, Unwrapped</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #wrap { display: flex; align-items: center; justify-content: center; height: 100%; }
+  .slide { text-align: center; padding: 24px; }
+  .slide h1 { font-size: 40px; margin: 0 0 12px; }
+  .slide p { margin: 4px 0; opacity: .8; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script type="application/json" id="stats">__STATS_JSON__</script>
+<script>
+(function () {
+  var stats = JSON.parse(document.getElementById('stats').textContent);
+  // Slide 1: bare cover. Later tickets add the rest of the player.
+  var s = document.createElement('div');
+  s.className = 'slide';
+  var h = document.createElement('h1');
+  h.textContent = 'Claude Code, Unwrapped';
+  var r = document.createElement('p');
+  r.textContent = stats.range.first + ' to ' + stats.range.last;
+  var n = document.createElement('p');
+  n.textContent = 'not affiliated with Anthropic';
+  s.append(h, r, n);
+  document.getElementById('wrap').appendChild(s);
+})();
+</script>
+</body>
+</html>

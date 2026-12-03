@@ -1,0 +1,5 @@
+{"type":"user","timestamp":"2026-11-03T20:30:00.000Z","sessionId":"sess-1","cwd":"/home/synth/app","message":{"role":"user","content":"hello"}}
+{"type":"assistant","timestamp":"2026-11-03T20:31:00.000Z","sessionId":"sess-1","message":{"id":"msg_1","role":"assistant","model":"claude-opus-4-5","content":[{"type":"text","text":"hi"}]}}
+{"type":"system","timestamp":"2026-12-01T00:00:00.000Z"}
+this line is not json
+{"type":"pr-link","timestamp":"2026-11-04T05:00:00.000Z","prNumber":7}

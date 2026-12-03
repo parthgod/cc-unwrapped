@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § Packaging, § Pipeline (stages 1 and 6), § Stats shape, § Testing Decisions; § UI "States" rows Parsing and No transcripts.
 
@@ -18,3 +18,7 @@
 - [ ] Tests (one per behaviour): the range in the embedded JSON matches the fixture; the done line reports skipped lines for a fixture with one malformed line; the empty dir exits 1 with "No Claude Code transcripts found in <dir>…" and writes no file; local only: the output has no `http://` or `https://` in any `src`, `href`, `url()` or `@import`, the node file imports only `node:` modules, and `package.json` has no `dependencies`.
 - [ ] Timing: one run on Parth's real data (`--no-roast --no-open --out <session scratchpad>/real.html`) finishes in under 60 s; quote the done line. The output stays in the scratchpad.
 - [ ] `.claude/hooks/gate.sh` runs `node --check` on the node file, then `node --test`, accepting `--all` and `--since <sha>` (both run everything; the suite is small). `.claude/review-profile.md`: `base: main`, plus review focus on the CLAUDE.md invariants (card safety, escaping, local only, zero dependencies).
+
+## Resolution
+
+Scaffolded package, bin, template, page builder, discovery and streaming reader, test harness and gate; the real-data run took 12.9s.
