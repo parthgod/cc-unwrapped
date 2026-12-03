@@ -15,5 +15,5 @@
 - [ ] `prs`: distinct `prUrl` values from `pr-link` records.
 - [ ] `languages`: top 5 by share, from Edit, Write and Read file-path extensions through a small extension table. Unknown extensions are dropped.
 - [ ] `projects`: top 5 by Prompt count, named by the last path segment of the Session's `cwd`.
-- [ ] The fixture's `work` folder gains an Edit with a structuredPatch, a Write create, an MCP tool call, a Subagent run with tool calls, three `pr-link` records holding two distinct URLs, and a project whose `cwd` ends in `</script><script>x`.
+- [ ] The `work` fixture (its own projects directory) gains an Edit with a structuredPatch, a Write create, an MCP tool call, a Subagent run with tool calls, three `pr-link` records holding two distinct URLs, and a project whose `cwd` ends in `</script><script>x`.
 - [ ] Tests (one per behaviour): tool shares including Subagent runs and MCP grouping; lines; PR de-duplication; languages; projects ranking. Plus the escaping test: the `</script><script>x` project name round-trips intact in the parsed stats JSON, and the raw string never appears in the HTML.

@@ -20,7 +20,7 @@ These hold in every change; a test guards each one that a test can reach.
 ## Transcript gotchas
 
 - Claude Code writes one assistant message as several records, one per content block, each repeating `usage`. Count tokens and model use once per `message.id`.
-- The transcript format is undocumented and drifts between Claude Code versions. Skip and count unknown record types and malformed lines; never throw on them.
+- The transcript format is undocumented and drifts between Claude Code versions. Read only `user`, `assistant` and `pr-link` records and ignore other types; skip and count malformed lines and drifted records; never throw on them.
 
 ## Agent skills
 

@@ -15,5 +15,6 @@
 - [ ] Wrapped pop shell: per-Slide saturated gradient backgrounds, abstract shapes, heavy system sans-serif stack (offline), matching the S1 artboard's look. No Anthropic, Claude or Spotify marks.
 - [ ] The cover Slide (S1): "Claude Code, Unwrapped", the date range, the days-kept Quip, and "not affiliated with Anthropic".
 - [ ] Every transcript-derived or model-derived string reaches the DOM through `textContent` (a shared text helper the Slide tickets use).
+- [ ] Shared layout builders for the three canvas layouts the Slide tickets reuse: S2 (hero number, label, Quip), S12 (side-by-side big counters) and S7 (ranked bars), so tickets 11-14 compose them instead of each writing its own.
 - [ ] Shared number formatting: thousands separators and compact units (48k, 41.7B).
 - [ ] Screenshots of S1 at desktop and mobile size match the artboards; departures are listed in the report.

@@ -21,7 +21,7 @@ A zero-dependency Node CLI, `npx cc-unwrapped`. It streams every Transcript on t
 5. As a user, I want the Wrap to open in my default browser when it's ready, so that I go straight to the fun part.
 6. As a user, I want `--out <path>` and `--no-open`, so that I can control where the file goes and whether a browser launches.
 7. As a user, I want a clear terminal message and no HTML when no transcripts are found, so that I know why nothing happened.
-8. As a user whose transcripts include malformed lines or record types this version doesn't know, I want them skipped and counted, so that one odd line doesn't kill my Wrap.
+8. As a user whose transcripts include malformed lines, drifted records or record types this version doesn't know, I want the odd lines skipped and counted and unknown types ignored, so that one odd line doesn't kill my Wrap.
 9. As a user, I want the terminal to tell me before anything is sent to Claude, and that `--no-roast` skips it, so that I know what leaves my machine and can opt out.
 10. As a user without `claude` on my PATH, logged out, or at my usage limit, I want the Wrap to finish with a **Fallback Archetype**, so that a failed call never costs me the Wrap.
 
@@ -129,7 +129,7 @@ type Stats = {
 ### Browser side
 
 - Slide player: one Slide visible at a time. Right-half tap, click, right arrow and space go forward; left-half tap and left arrow go back. A tap on an interactive element (a blurred project name, a Download button) acts on that element only and never navigates. No auto-advance. Opening the page with `#<n>` starts on Slide n (used for screenshots). The progress bar has one segment per Slide in this Wrap. Slides whose data is missing are left out: the Roast Slide body without a Roast, and the PR stat when the count is 0.
-- Card renderer: draws the Share Card on a `<canvas>` at 1080x1920 and 1080x1080 from `stats.card` only. The node side builds `card` from listed fields: aggregate numbers, the top built-in tool name (MCP tools skipped, since a server name can be internal; '-' when the top 5 hold none), the top model's family, the Archetype and the Card Line. The renderer and downloads it via `toBlob` and an `a[download]` link (`cc-unwrapped-9x16.png`, `cc-unwrapped-1x1.png`). System font stack only, so it works offline.
+- Card renderer: draws the Share Card on a `<canvas>` at 1080x1920 and 1080x1080 from `stats.card` only. The node side builds `card` from listed fields: aggregate numbers, the top built-in tool name (MCP tools skipped, since a server name can be internal; '-' when the top 5 hold none), the top model's family, the Archetype and the Card Line. The renderer draws it and downloads it via `toBlob` and an `a[download]` link (`cc-unwrapped-9x16.png`, `cc-unwrapped-1x1.png`). System font stack only, so it works offline.
 - Every transcript-derived or model-derived string (project names, Roast, longest-Prompt figure label) is set with `textContent`.
 
 ### Repo
@@ -179,7 +179,7 @@ Slides with no artboard reuse the nearest layout:
 | Under 3 Sessions | `comeBackLater` | The EMPTY artboard Slide ("3 sessions? That's not a wrap, that's a napkin. Go build something and come back."), then the Share Card Slide; the progress bar shows 2 segments (departure: the artboard shows 1) |
 | Roast off or failed | `--no-roast`, no `claude`, non-zero exit, timeout, invalid output | Terminal: one line naming the reason; the Wrap uses the Fallback Archetype; Slide 14 shows no Roast |
 | Call 2 only failed | | The model-written Archetype and Card Line, with no Roast |
-| Skipped data | malformed lines or unknown records | Terminal done line: "skipped N lines" |
+| Skipped data | malformed lines or drifted records (unknown types are ignored, not counted) | Terminal done line: "skipped N lines" |
 | Long data | 40-char Archetype, 90-char Card Line, 6-digit counts, long project names | Text wraps inside the 9:16 column; project names are ellipsised at one line; numbers use thousands separators and compact units (48k, 41.7B) |
 
 **Copy that's fixed**: buttons "Download 9:16" and "Download 1:1"; footer "not affiliated with Anthropic"; the roast notice "Roasting you with Claude (sends 20 short prompt snippets; --no-roast to skip)...".
@@ -188,7 +188,7 @@ Slides with no artboard reuse the nearest layout:
 
 - A good test drives the CLI as a user would and asserts on what comes out: the HTML file, its embedded stats JSON, the exit code and the terminal text. It asserts nothing about internal function names, so the one file stays free to restructure.
 - **One seam**: `node --test` spawns the CLI with `--dir <fixture> --out <tmp> --no-open`, `CC_UNWRAPPED_CLAUDE=<fake-claude>` and a fixed `TZ` (for example `Asia/Kolkata`), so peak hour, heatmap and streak don't depend on the host. The fake records each stdin it receives to a file and replies with canned JSON; an env switch makes it exit non-zero or print invalid JSON.
-- **Fixture**: a hand-written synthetic projects directory, one project folder per topic (core counts, time, work, models, words, roast) so each ticket's assertions stay scoped to its own folder. It covers a Session with Prompts, slash commands, task notifications, an Interrupt and a Rejection; split assistant records sharing one `message.id`; a compaction summary (`isCompactSummary`); a resumed Session file that repeats earlier records and a `message.id` from another file; a Subagent run; an Edit structuredPatch and a Write create; an MCP tool call; a `pr-link`; a malformed line and an unknown record type; prompts spanning two local dates and 2am. A second fixture has 2 Sessions, and an empty directory covers no transcripts.
+- **Fixtures**: hand-written synthetic projects directories, one per topic (core counts, time, work, models, words, roast, card), each passed alone with `--dir`, so a topic's hand-computed totals never shift when another topic's fixture grows. Together they cover a Session with Prompts, slash commands, task notifications, an Interrupt and a Rejection; split assistant records sharing one `message.id`; a compaction summary (`isCompactSummary`); a resumed Session file that repeats earlier records and a `message.id` from another file; a Subagent run; an Edit structuredPatch and a Write create; an MCP tool call; a `pr-link`; a malformed line and an unknown record type; prompts spanning two local dates and 2am. A second fixture has 2 Sessions, and an empty directory covers no transcripts.
 - Tests, one per behaviour:
   1. Each stats field matches the hand-computed value for the fixture (Prompt filter, message.id de-duplication, Subagent counting rules, lines, PRs, peak hour, streak, words, skipped counts).
   2. Call 1's recorded stdin contains no Snippet text and no project name. This guards card safety.

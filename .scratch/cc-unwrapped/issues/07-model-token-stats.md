@@ -13,5 +13,5 @@
 - [ ] Assistant records count once per `message.id` across all files; the first record seen supplies `usage`. Model `<synthetic>` is excluded. Subagent runs count.
 - [ ] `models`: share of assistant messages per model. `tokens`: input, output, cache read, cache write, and `cacheHitRate` = cache read / (input + cache read + cache write).
 - [ ] `apiCost`: a bundled price table per model family (input, output, cache write, cache read per MTok). Take the values from Anthropic's pricing page today (load the `claude-api` skill for current models and prices, never from memory) and record its date in `asOf`. Models missing from the table are excluded from `usd` and counted in `unpricedModels`.
-- [ ] The fixture's `models` folder gains split assistant records sharing one `message.id`, a `message.id` repeated in another file, a `<synthetic>` message, and an unpriced model name.
+- [ ] The `models` fixture (its own projects directory) gains split assistant records sharing one `message.id`, a `message.id` repeated in another file, a `<synthetic>` message, and an unpriced model name.
 - [ ] Tests (one per behaviour): token totals de-duplicate by `message.id` within and across files; model shares exclude `<synthetic>`; cache hit rate; `apiCost.usd` for the fixture with `unpricedModels: 1`.

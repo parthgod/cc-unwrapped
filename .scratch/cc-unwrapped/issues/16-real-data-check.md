@@ -10,7 +10,7 @@
 
 **Test seam:** none automated. Headless Chrome screenshots (`google-chrome --headless=new --window-size=1440,900 --screenshot=<png> file:///<abs path>#<n>`).
 
-- [ ] Run the CLI on Parth's real data twice, `--no-roast` and with the roast on, writing to the session scratchpad only. Quote both done lines and the roast terminal lines.
+- [ ] Run the CLI on Parth's real data twice, `--no-roast` and with the roast on, writing to the session scratchpad only. Quote both done lines (each under 60 s) and the roast terminal lines.
 - [ ] Screenshot every showing Slide of both runs into the scratchpad. Nothing from real data enters the repo, and `git status` stays clean of it.
 - [ ] Each screenshot shows no overflow, no empty Slide, no `NaN` or `undefined`, and no raw HTML. The Share Card shows no project name or Prompt text.
 - [ ] Report the screenshot directory and any defect found; fix defects in their owning ticket's code with a `fix:` commit.
