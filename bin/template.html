@@ -494,7 +494,7 @@
     bill.append(ring, cost);
     var s = slideShell('tokens');
     addShapes(s, 2);
-    s.append(el('div', 'kicker', 'Tokens'), el('div', 'hero', fmtCompact(t.cacheRead)), el('div', 'label', 'cache-read tokens'), el('div', 'total', fmtCompact(t.input + t.output + t.cacheRead + t.cacheWrite) + ' tokens in total · ' + rate + '% from cache'), bill, el('div', 'quip', quip));
+    s.append(el('div', 'kicker', 'Tokens'), el('div', 'hero', fmtCompact(t.cacheRead)), el('div', 'label', 'cache-read tokens'), el('div', 'total', fmtCompact(t.input + t.output + t.cacheRead + t.cacheWrite) + ' tokens in total'), bill, el('div', 'quip', quip));
     return s;
   }
 

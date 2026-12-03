@@ -158,7 +158,7 @@ Approved canvas: https://claude.ai/artifact/RcqUJhho2nmv862s5tYH4S (approved by 
 | 8 | Lines +/- and PRs | none | "+48,210 / -31,004. Net positive. Barely." |
 | 9 | Top languages; top projects blurred, tap to reveal | none | "Mostly TypeScript. We're sorry." |
 | 10 | Model split | none | "84% Opus. Money is a social construct." |
-| 11 | Tokens (cache-read hero, and a line under it: `<total> tokens in total · <pct>% from cache`, total = input + output + cache read + cache write), cache hit rate, API-price equivalent | S11 | "Claude has read your codebase more times than you have." |
+| 11 | Tokens (cache-read hero, and a line under it: `<total> tokens in total`, total = input + output + cache read + cache write), cache hit rate, API-price equivalent | S11 | "Claude has read your codebase more times than you have." |
 | 12 | "please" vs the most-used swear (thanks as a small line beneath), with swears by weekday | S12 | "Polite on Monday, feral by Thursday." |
 | 13 | Interrupts, Rejections, "no" and "why" counts, longest Prompt | none | "You interrupted Claude 140 times. Let the poor thing finish a sentence." |
 | 14 | Archetype, Card Line, Roast | S14 | Model-written; with no Roast, the Archetype and Card Line alone |
