@@ -237,7 +237,62 @@ function statTime(stats, c, st) {
 // Stat group: work
 // ---------------------------------------------------------------------------------------------
 
-function statWork(stats, c, st) {}
+const LANGUAGES = {
+  ts: 'TypeScript', tsx: 'TypeScript', js: 'JavaScript', jsx: 'JavaScript', mjs: 'JavaScript', cjs: 'JavaScript',
+  py: 'Python', go: 'Go', rs: 'Rust', java: 'Java', kt: 'Kotlin', rb: 'Ruby', php: 'PHP', cs: 'C#',
+  c: 'C', h: 'C', cpp: 'C++', cc: 'C++', hpp: 'C++', swift: 'Swift', sh: 'Shell', bash: 'Shell', zsh: 'Shell',
+  md: 'Markdown', json: 'JSON', yml: 'YAML', yaml: 'YAML', toml: 'TOML', html: 'HTML', css: 'CSS', scss: 'CSS',
+  sql: 'SQL', vue: 'Vue', svelte: 'Svelte',
+};
+
+const topShares = (map, n = 5) => {
+  const total = [...map.values()].reduce((a, b) => a + b, 0);
+  return [...map].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n)
+    .map(([name, v]) => ({ name, share: Math.round((v / total) * 1000) / 1000 }));
+};
+
+const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
+
+// st.tools, st.langs: name -> count; st.prs: prUrl set; st.cwd, st.prompts: Session path -> cwd, Prompt count.
+function statWork(stats, c, st) {
+  if (c) {
+    st.tools ??= new Map(); st.langs ??= new Map(); st.prs ??= new Set(); st.cwd ??= new Map(); st.prompts ??= new Map();
+    const { rec } = c;
+    if (rec.type === 'pr-link') { if (typeof rec.prUrl === 'string') st.prs.add(rec.prUrl); return; }
+    if (c.session) {
+      if (!st.cwd.has(c.session) && typeof rec.cwd === 'string') st.cwd.set(c.session, rec.cwd);
+      if (c.isPrompt) bump(st.prompts, c.session);
+    }
+    if (rec.type === 'assistant') {
+      for (const b of rec.message.content) {
+        if (b?.type !== 'tool_use' || typeof b.name !== 'string') continue;
+        bump(st.tools, b.name.startsWith('mcp__') ? `MCP: ${b.name.split('__')[1]}` : b.name);
+        const path = b.input?.file_path;
+        if (typeof path === 'string' && (b.name === 'Edit' || b.name === 'Write' || b.name === 'Read')) {
+          const lang = LANGUAGES[path.split('.').pop().toLowerCase()];
+          if (lang) bump(st.langs, lang);
+        }
+      }
+    } else if (rec.type === 'user') {
+      const r = rec.toolUseResult;
+      if (r?.type === 'create' && typeof r.content === 'string') stats.lines.added += r.content.replace(/\n$/, '').split('\n').length;
+      else if (Array.isArray(r?.structuredPatch)) {
+        for (const h of r.structuredPatch) for (const l of h.lines) { if (l[0] === '+') stats.lines.added++; else if (l[0] === '-') stats.lines.removed++; }
+      }
+    }
+    return;
+  }
+  if (!st.tools) return;
+  stats.tools = topShares(st.tools);
+  stats.languages = topShares(st.langs);
+  stats.prs = st.prs.size;
+  const byName = new Map();
+  for (const [session, n] of st.prompts) {
+    const name = (st.cwd.get(session) ?? '').split(/[\\/]/).filter(Boolean).pop();
+    if (name) byName.set(name, (byName.get(name) ?? 0) + n);
+  }
+  stats.projects = [...byName].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 5).map(([name, prompts]) => ({ name, prompts }));
+}
 
 // ---------------------------------------------------------------------------------------------
 // Stat group: models
