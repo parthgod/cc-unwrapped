@@ -186,7 +186,52 @@ function makeAggregator(stats) {
 // Stat group: time
 // ---------------------------------------------------------------------------------------------
 
-function statTime(stats, c, st) {}
+const SESSION_GAP_MS = 30 * 60 * 1000;
+
+// st.times: Session path -> record timestamps; st.days: local date -> Prompts. Sessions are the ones with a Prompt.
+function statTime(stats, c, st) {
+  if (c) {
+    st.times ??= new Map(); st.days ??= new Map(); st.prompted ??= new Set();
+    if (!c.session) return;
+    const t = Date.parse(c.rec.timestamp);
+    if (Number.isNaN(t)) return;
+    if (!st.times.has(c.session)) st.times.set(c.session, []);
+    st.times.get(c.session).push(t);
+    if (c.isPrompt) {
+      st.prompted.add(c.session);
+      const d = new Date(t);
+      stats.heatmap[(d.getDay() + 6) % 7][d.getHours()]++;
+      const key = localDate(d);
+      st.days.set(key, (st.days.get(key) ?? 0) + 1);
+    }
+    return;
+  }
+  if (!st.times) return;
+  let totalMs = 0, best = { ms: -1, first: 0 };
+  for (const [session, ts] of st.times) {
+    if (!st.prompted.has(session)) continue;
+    ts.sort((a, b) => a - b);
+    let ms = 0;
+    for (let i = 1; i < ts.length; i++) if (ts[i] - ts[i - 1] <= SESSION_GAP_MS) ms += ts[i] - ts[i - 1];
+    totalMs += ms;
+    if (ms > best.ms) best = { ms, first: ts[0] };
+  }
+  stats.activeHours = Math.round(totalMs / 36e5 * 10) / 10;
+  if (best.ms >= 0) stats.longestSession = { minutes: Math.round(best.ms / 6e4), date: localDate(new Date(best.first)) };
+  const perHour = new Array(24).fill(0);
+  for (const row of stats.heatmap) row.forEach((n, h) => { perHour[h] += n; });
+  stats.peakHour = perHour.indexOf(Math.max(...perHour));
+  const dates = [...st.days.keys()].sort();
+  let run = 0, prev = null;
+  for (const k of dates) {
+    const [y, m, d] = k.split('-').map(Number);
+    const day = Date.UTC(y, m - 1, d) / 864e5;
+    run = prev !== null && day - prev === 1 ? run + 1 : 1;
+    prev = day;
+    if (run > stats.longestStreakDays) stats.longestStreakDays = run;
+    if (st.days.get(k) > stats.busiestDay.prompts) stats.busiestDay = { date: k, prompts: st.days.get(k) };
+  }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Stat group: work
