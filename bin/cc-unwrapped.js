@@ -698,6 +698,6 @@ async function main() {
 }
 
 // Only the entry point runs main; realpath so an npx symlink to the bin still counts.
-if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => { console.error(e?.message ?? e); process.exit(1); });
 }
