@@ -120,6 +120,16 @@
 
   /* ==== slide: languages ==== */
   .s-languages { background: linear-gradient(165deg, #7A1BFF 0%, #FF2E93 100%); --ink: #fff; --pop: #C6FF3D; }
+  .s-languages { gap: 2.4cqw; }
+  .s-languages .sh1 { width: 58cqw; height: 58cqw; right: -20cqw; top: 8cqw; background: #00E5FF; border-radius: 50%; opacity: .9; }
+  .s-languages .sh2 { width: 26cqw; height: 26cqw; left: -8cqw; top: 9cqw; background: #FFE14D; border-radius: 7cqw; transform: rotate(18deg); }
+  .s-languages .bars { gap: 1.8cqw; }
+  .s-languages .plist { display: flex; flex-direction: column; gap: 1.2cqw; margin-top: 1cqw; }
+  .s-languages .proj { display: flex; justify-content: space-between; gap: 2cqw; align-items: center; cursor: pointer; font-size: 4cqw;
+    background: rgba(10, 0, 60, .45); border-radius: 3cqw; padding: 1.2cqw 3.3cqw; }
+  .s-languages .proj span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; filter: blur(1.1cqw); transition: filter .15s; }
+  .s-languages .proj.revealed span:first-child { filter: none; }
+  .s-languages .proj span + span { color: var(--pop); }
 
   /* ==== slide: models ==== */
   .s-models { background: linear-gradient(165deg, #FFE14D 0%, #FF2E93 100%); --ink: #1A0014; --pop: #FFE14D; }
@@ -382,7 +392,34 @@
   }
 
   // ==== slide: languages ====
-  function slideLanguages(stats) { return null; }
+  function slideLanguages(stats) {
+    var l = stats.languages, p = stats.projects;
+    if (!l.length && !p.length) return null;
+    var top = l.length ? l[0].name : '';
+    var quip = top === 'TypeScript' ? 'Mostly TypeScript. We’re sorry, you masochistic fuck.'
+      : top === 'Python' ? 'Mostly Python. Whitespace-sensitive and proud of it, you smug bastard.'
+      : top ? 'Mostly ' + top + '. Bold choice. Fucking weird, but bold.'
+      : 'No languages worth naming. Impressive, in a deeply shit way.';
+    var list = el('div', 'plist');
+    list.appendChild(el('div', 'foot', 'Top projects. Tap a name to reveal it.'));
+    p.slice(0, 5).forEach(function (x) {
+      // Tap-to-reveal: data-reveal makes the player ignore the tap (INTERACTIVE), this handler un-blurs the name.
+      var row = el('div', 'proj');
+      row.setAttribute('data-reveal', '');
+      row.tabIndex = 0;
+      row.append(el('span', null, x.name), el('span', null, fmtCompact(x.prompts)));
+      var toggle = function () { row.classList.toggle('revealed'); };
+      row.addEventListener('click', toggle);
+      row.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      list.appendChild(row);
+    });
+    var s = slideShell('languages');
+    addShapes(s, 2);
+    s.appendChild(layoutBars({ kicker: 'Top languages',
+      rows: l.map(function (x) { return { label: x.name, text: Math.round(x.share * 100) + '%', value: x.share }; }),
+      extra: p.length ? list : null, quip: quip }));
+    return s;
+  }
 
   // ==== slide: models ====
   function slideModels(stats) {
