@@ -362,7 +362,33 @@ function statModels(stats, c, st) {
 // Stat group: words
 // ---------------------------------------------------------------------------------------------
 
-function statWords(stats, c, st) {}
+// Swear list: base word -> regex for it and its variants (fuckwit, fucking, shitty ...). Snippet scoring reuses it.
+// "shitake" and the like do not match: each pattern ends at a word boundary after a fixed suffix set.
+const SWEARS = {
+  fuck: /\bfuck\w*/g,
+  shit: /\bshit(?:s|ty|ting|ted)?\b/g,
+  wtf: /\bwtf\b/g,
+  damn: /\bdamn(?:ed|it)?\b/g,
+  crap: /\bcrap(?:py|s)?\b/g,
+  bullshit: /\bbullshit\w*/g,
+  ffs: /\bffs\b/g,
+};
+const WORDS = { please: /\bplease\b/g, thanks: /\b(?:thanks|thank you)\b/g, no: /\bno\b/g, why: /\bwhy\b/g };
+const countMatches = (re, text) => text.match(re)?.length ?? 0;
+
+function statWords(stats, c, st) {
+  if (!c || !c.isPrompt) return;
+  const text = c.text.toLowerCase();
+  for (const k in WORDS) stats.words[k] += countMatches(WORDS[k], text);
+  let swears = 0;
+  for (const k in SWEARS) {
+    const n = countMatches(SWEARS[k], text);
+    if (n) { stats.words.swears[k] = (stats.words.swears[k] ?? 0) + n; swears += n; }
+  }
+  const t = Date.parse(c.rec.timestamp);
+  if (!Number.isNaN(t)) stats.words.swearsByWeekday[(new Date(t).getDay() + 6) % 7] += swears;
+  stats.longestPromptChars = Math.max(stats.longestPromptChars, c.text.length);
+}
 
 // ---------------------------------------------------------------------------------------------
 // Roaster (pipeline stages 3-5): added by the roast tickets
