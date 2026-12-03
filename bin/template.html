@@ -149,16 +149,40 @@
   .s-tokens .bill small { display: block; font-size: 3.3cqw; font-weight: 700; margin-top: 1cqw; }
 
   /* ==== slide: swears ==== */
-  .s-swears { background: linear-gradient(165deg, #FF4D8D 0%, #FF9A1F 100%); --ink: #1A0014; --pop: #C6FF3D; }
+  .s-swears { background: linear-gradient(165deg, #FF4D8D 0%, #FF9A1F 100%); --ink: #1A0014; --pop: #C6FF3D; gap: 2.8cqw; }
+  .s-swears .sh1 { width: 51cqw; height: 51cqw; right: -16cqw; top: 9cqw; background: #7A1BFF; border-radius: 48% 52% 60% 40% / 50% 45% 55% 50%; }
+  .s-swears .sh2 { width: 25.6cqw; height: 25.6cqw; left: -7cqw; top: 25.6cqw; background: #FFE14D; border-radius: 6cqw; transform: rotate(24deg); }
+  .s-swears .ctr b { font-size: 16cqw; white-space: nowrap; }
+  .s-swears .ctr span { font-size: 7cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .s-swears .wk { display: flex; align-items: flex-end; gap: 1.9cqw; height: 18cqw; padding: 0 1cqw; }
+  .s-swears .wk div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: .5cqw; font-size: 2.6cqw; font-weight: 800; }
+  .s-swears .wk i { display: block; width: 100%; min-height: .6cqw; border-radius: 1.2cqw; background: var(--ink); }
 
   /* ==== slide: interrupts ==== */
   .s-interrupts { background: linear-gradient(165deg, #C6FF3D 0%, #00E5FF 100%); --ink: #12001F; --pop: #C6FF3D; }
+  .s-interrupts .sh1 { width: 56cqw; height: 56cqw; right: -18cqw; top: 12cqw; background: #FF2E93; border-radius: 55% 45% 40% 60% / 50% 55% 45% 50%; }
+  .s-interrupts .sh2 { width: 26cqw; height: 26cqw; left: -7cqw; top: 22cqw; border: 5cqw solid #7A1BFF; border-radius: 50%; box-sizing: border-box; }
+  .s-interrupts .ctrs.grid .ctr b { white-space: nowrap; }
 
   /* ==== slide: archetype ==== */
-  .s-archetype { background: linear-gradient(165deg, #12001F 0%, #7A1BFF 60%, #FF2E93 100%); --ink: #fff; --pop: #C6FF3D; }
+  .s-archetype { background: linear-gradient(170deg, #12001F 0%, #5B00FF 60%, #FF2E93 100%); --ink: #fff; --pop: #C6FF3D; gap: 3.3cqw; }
+  .s-archetype .sh1 { width: 60cqw; height: 60cqw; right: -21cqw; top: 9cqw; background: #C6FF3D; border-radius: 50%; opacity: .95; }
+  .s-archetype .sh2 { width: 35cqw; height: 35cqw; left: -12cqw; top: 40cqw; border: 5.6cqw solid #00E5FF; border-radius: 50%; box-sizing: border-box; }
+  .s-archetype .title { font-size: 11.6cqw; letter-spacing: -.03em; line-height: .95; color: var(--pop); text-transform: uppercase; font-weight: 900; overflow-wrap: anywhere; }
+  .s-archetype.tall .sh { opacity: .22; }
+  .s-archetype .title.long { font-size: 8.4cqw; }
+  .s-archetype .cardline { font-size: 5.8cqw; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+  .s-archetype .roast { background: #fff; color: #12001F; border-radius: 5cqw; padding: 4.2cqw 4.7cqw; display: flex; flex-direction: column; gap: 1.4cqw;
+    font-size: 3.9cqw; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .s-archetype .roast .kicker { font-size: 2.8cqw; color: #B3005F; }
 
   /* ==== slide: comeBackLater ==== */
-  .s-comeBackLater { background: linear-gradient(165deg, #FFD60A 0%, #FF4D8D 100%); --ink: #1A0014; --pop: #FFD60A; }
+  .s-comeBackLater { background: linear-gradient(165deg, #FFE14D 0%, #FF9E2C 100%); --ink: #12001F; --pop: #FFE14D; padding: 0 6.5cqw 9.3cqw; gap: 3.3cqw; }
+  .s-comeBackLater .sh1 { width: 58cqw; height: 58cqw; right: -14cqw; top: 18.6cqw; background: #fff; border-radius: 4cqw; transform: rotate(14deg); box-shadow: 1.9cqw 2.3cqw 0 rgba(18, 0, 31, .25); }
+  .s-comeBackLater .sh2 { width: 32.5cqw; height: 32.5cqw; left: -9.3cqw; top: 46.5cqw; border: 5cqw solid #FF2E93; border-radius: 50%; box-sizing: border-box; }
+  .s-comeBackLater .hero { font-size: 14.4cqw; line-height: .95; }
+  .s-comeBackLater .label { font-size: 7cqw; line-height: 1.1; }
+  .s-comeBackLater .quip { font-size: 5.1cqw; max-width: 74cqw; }
 
   /* ==== slide: shareCard ==== */
   .s-shareCard { background: linear-gradient(165deg, #FF2E93 0%, #2A0E8F 100%); --ink: #fff; --pop: #C6FF3D; }
@@ -461,16 +485,69 @@
   }
 
   // ==== slide: swears ====
-  function slideSwears(stats) { return null; }
+  var WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  function slideSwears(stats) {
+    var w = stats.words, by = w.swearsByWeekday;
+    var names = Object.keys(w.swears).sort(function (a, b) { return w.swears[b] - w.swears[a]; });
+    var top = names[0] || 'swears', n = names.length ? w.swears[top] : 0;
+    var total = names.reduce(function (t, k) { return t + w.swears[k]; }, 0);
+    var peak = by.indexOf(Math.max.apply(null, by)), day = WEEKDAYS[peak];
+    var quip = total === 0 ? 'Not one swear. Either you’re a saint or you’re lying, and we’ve read the transcripts, you fucking liar.'
+      : total > w.please ? fmtInt(total) + ' swears against ' + fmtInt(w.please) + ' pleases. Manners left the chat, and good fucking riddance.'
+      : 'Polite until ' + day + ', then feral. Every week. Get a grip, you shit.';
+    var max = Math.max.apply(null, by.concat([1]));
+    var wk = el('div', 'wk');
+    ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach(function (l, i) {
+      var col = el('div'), bar = el('i');
+      bar.style.height = (by[i] / max * 85) + '%';
+      col.append(bar, el('span', null, l));
+      wk.appendChild(col);
+    });
+    var s = slideShell('swears');
+    addShapes(s, 2);
+    s.appendChild(layoutCounters({ kicker: 'Manners',
+      counters: [{ label: 'please', value: big(w.please) }, { label: top, value: big(n) }],
+      extra: wk, footer: 'thanks: ' + fmtInt(w.thanks) + '. Swears by weekday above.', quip: quip }));
+    return s;
+  }
 
   // ==== slide: interrupts ====
-  function slideInterrupts(stats) { return null; }
+  function slideInterrupts(stats) {
+    var w = stats.words, i = stats.interrupts;
+    var quip = i < 10 ? fmtInt(i) + ' interruptions. Patient, or just not paying attention, you passive bastard.'
+      : i < 100 ? 'You interrupted Claude ' + fmtInt(i) + ' times. Let the poor thing finish a fucking sentence.'
+      : 'You interrupted Claude ' + fmtInt(i) + ' times. It has a therapist now, and you’re the whole fucking agenda.';
+    var s = slideShell('interrupts');
+    addShapes(s, 2);
+    s.appendChild(layoutCounters({ kicker: 'Backseat driver',
+      counters: [{ label: 'Interrupts', value: big(i) }, { label: 'Rejections', value: big(stats.rejections) },
+        { label: '“no”', value: big(w.no) }, { label: '“why”', value: big(w.why) }],
+      footer: 'Longest prompt: ' + fmtInt(stats.longestPromptChars) + ' characters in one go.', quip: quip }));
+    return s;
+  }
 
   // ==== slide: archetype ====
-  function slideArchetype(stats) { return null; }
+  function slideArchetype(stats) {
+    var a = stats.archetype, s = slideShell('archetype');
+    addShapes(s, 2);
+    if (a.title.length > 24 || (stats.roast || '').length > 200) s.classList.add('tall'); // dim the shapes so long text stays legible
+    s.append(el('div', 'kicker', 'You are'), el('div', a.title.length > 24 ? 'title long' : 'title', a.title), el('div', 'cardline', a.cardLine));
+    if (stats.roast) {
+      var r = el('div', 'roast');
+      r.appendChild(el('div', 'kicker', 'The roast'));
+      stats.roast.split('\n').forEach(function (line) { if (line) r.appendChild(el('div', null, line)); });
+      s.appendChild(r);
+    }
+    return s;
+  }
 
   // ==== slide: comeBackLater ====
-  function slideComeBackLater(stats) { return null; }
+  function slideComeBackLater(stats) {
+    var s = slideShell('comeBackLater');
+    addShapes(s, 2);
+    s.append(el('div', 'hero', '3 sessions?'), el('div', 'label', 'That’s not a wrap, that’s a napkin.'), el('div', 'quip', 'Go build something and come back.'));
+    return s;
+  }
 
   // ==== slide: shareCard ====
   function slideShareCard(stats) { return null; }
