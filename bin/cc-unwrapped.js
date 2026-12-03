@@ -568,6 +568,27 @@ function roastWrap(stats, { snippets, projectNames }) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Card builder (after the Roaster, so the final Archetype and Card Line are used)
+// ---------------------------------------------------------------------------------------------
+
+// The only input to the Share Card: an allowlist of named fields. MCP tools are skipped (a server name can be
+// internal); stats.tools is the top 5, so '-' when it holds no built-in tool. models is sorted by share.
+function buildCard(s) {
+  return {
+    year: Number(s.range.last.slice(0, 4)) || 0,
+    archetype: s.archetype.title,
+    cardLine: s.archetype.cardLine,
+    prompts: s.prompts,
+    activeHours: s.activeHours,
+    peakHour: s.peakHour,
+    topTool: s.tools.find((t) => !t.name.startsWith('MCP: '))?.name ?? '-',
+    topModel: modelFamily(s.models[0]?.name ?? ''),
+    linesAdded: s.lines.added,
+    linesRemoved: s.lines.removed,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Page builder (pipeline stage 6)
 // ---------------------------------------------------------------------------------------------
 
@@ -637,6 +658,8 @@ async function main() {
     if (tty) process.stderr.write('\n');
     roastWrap(stats, agg.roastMaterial());
   }
+
+  stats.card = buildCard(stats);
 
   writeFileSync(values.out, buildPage(stats));
   const secs = ((Date.now() - started) / 1000).toFixed(1);
