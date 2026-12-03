@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (classified records and the time stub).
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § Pipeline, stage 2 bullet "Time"; § Stats shape fields `activeHours`, `peakHour`, `heatmap`, `longestSession`, `longestStreakDays`, `busiestDay`.
 
@@ -15,3 +15,7 @@
 - [ ] `longestStreakDays`: the longest run of consecutive local dates with at least one Prompt. `busiestDay`: the local date with the most Prompts.
 - [ ] The `time` fixture (its own projects directory) gains Prompts at 2am local, Prompts spanning two consecutive local dates, and a 45-minute gap inside one Session.
 - [ ] Tests (one per behaviour): active hours drop the long gap; peak hour and heatmap cell; streak and busiest day; a different `TZ` moves the peak hour (proves local time).
+
+## Resolution
+
+statTime fills activeHours, longestSession, peakHour, heatmap, longestStreakDays and busiestDay in local time; 4 tests in test/time.test.js.
