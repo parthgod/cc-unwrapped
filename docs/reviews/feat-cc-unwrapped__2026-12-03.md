@@ -123,3 +123,22 @@ New findings in the fix diff:
 - [Nit] `test/core.test.js:94` leaves temp folders behind. No test covers the one-name-per-Session rule or `fmtPerDay`.
 
 Verdict after round 1: no Critical or Important findings remain. The fix loop stops here.
+
+## Phase 6 round
+
+Parth decided four open points on 3-Dec-2026: add a total-tokens line to Slide 11, keep `#n` as the position among showing Slides, add price rows for the 4.x ids, and apply the clean-up cuts and Nits. Commits `27ff313`, `d7fe62a` and `5050870` carry them. Slide 11 shows the total only, without the cache share he approved, because the ring and the bill already show it.
+
+A delta re-review of `git diff 81af8f9..HEAD` found no regression:
+- Stats from the old and new aggregator are identical on every fixture except the intended changes. The one side effect is that `apiCost.asOf` is now filled when no record is read.
+- Snippet order is byte-identical on the `roast` fixture and on a 700-Prompt synthetic folder.
+- The entry check runs through `node`, a symlink and `npx .`, and importing the file has no side effects. Importing without a script path threw; `5050870` fixes it.
+- `os.userInfo()` runs only inside the roast's try/catch, so a `--no-roast` run never reaches it.
+- Each new test failed when its behaviour was removed (10 of 10 mutations).
+
+A headless Chrome run of the full sample confirmed the behaviour no earlier check exercised: arrow keys, Space, taps on each half of the Slide, the Slide 9 tap-to-reveal (it reveals and does not navigate), and both downloads (`cc-unwrapped-9x16.png` 1080x1920, `cc-unwrapped-1x1.png` 1080x1080), with no page errors.
+
+Left as reported:
+- The yellow square on the 9:16 card sits partly under the "lines" tile. The tile is 88% opaque, so its text stays legible.
+- `PRICE_ASOF` still reads 3-Nov-2026, while the 4.x rows were taken on 3-Dec-2026. The whole table is [to verify] before release.
+- The env keep-list names (`CLAUDE_CODE_OAUTH_TOKEN` and the Bedrock, Vertex and Foundry switches) are [to verify], as is which variable triggers the session-naming request. `CLAUDE_CODE_SKIP_*_AUTH` may also need keeping.
+- The cold-cache parse time (62.3 s once, against the 60 s spec line) was not re-measured. Warm runs at HEAD take 18-20 s.
