@@ -105,6 +105,108 @@ function makeRangeTracker() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Record classifier and core counts
+// ---------------------------------------------------------------------------------------------
+
+// Text of a user record: string content, or the text blocks of list content joined by newlines.
+// Anything else is a drifted shape and throws, which the reader counts in skipped.records.
+function userText(content) {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) throw new Error('bad content');
+  const parts = [];
+  for (const b of content) {
+    if (b?.type !== 'text') continue;
+    if (typeof b.text !== 'string') throw new Error('bad text block');
+    parts.push(b.text);
+  }
+  return parts.join('\n');
+}
+
+const INTERRUPT_PREFIX = '[Request interrupted by user';
+const REJECTION_PREFIX = "The user doesn't want to proceed with this tool use.";
+
+function isRejection(content) {
+  if (!Array.isArray(content)) return false;
+  return content.some((b) => {
+    if (b?.type !== 'tool_result') return false;
+    const t = typeof b.content === 'string' ? b.content : Array.isArray(b.content) ? b.content.find((x) => x?.type === 'text')?.text : '';
+    return typeof t === 'string' && t.startsWith(REJECTION_PREFIX);
+  });
+}
+
+// Returns null for a duplicate uuid (first seen wins, across all files). Otherwise the record with its
+// Session (the Session Transcript path; null in a Subagent run), isPrompt, the Prompt text, and the
+// slash / interrupt / rejection flags. Later stat groups read this and never re-classify.
+function classifyRecord(rec, file, seen) {
+  if (rec.uuid !== undefined) {
+    if (seen.has(rec.uuid)) return null;
+    seen.add(rec.uuid);
+  }
+  const c = { rec, file, session: file.kind === 'session' ? file.path : null, isPrompt: false, text: '', slash: false, interrupt: false, rejection: false };
+  if (rec.type !== 'user') return c;
+  const content = rec.message.content;
+  const text = userText(content).trimStart();
+  c.slash = text.includes('<command-name>');
+  c.interrupt = text.startsWith(INTERRUPT_PREFIX);
+  c.rejection = isRejection(content);
+  c.isPrompt = c.session !== null && !rec.isMeta && !rec.isSidechain && !rec.isCompactSummary && text !== '' && text[0] !== '<' && text[0] !== '[';
+  if (c.isPrompt) c.text = text;
+  return c;
+}
+
+// The aggregation pass: add() takes every read record, finish() runs once after the last file.
+function makeAggregator(stats) {
+  const seen = new Set();
+  const promptSessions = new Set();
+  const st = { time: {}, work: {}, models: {}, words: {} };
+  const groups = (c) => { statTime(stats, c, st.time); statWork(stats, c, st.work); statModels(stats, c, st.models); statWords(stats, c, st.words); };
+  return {
+    add(rec, file) {
+      const c = classifyRecord(rec, file, seen);
+      if (!c) return;
+      if (c.isPrompt) { stats.prompts++; promptSessions.add(c.session); }
+      if (c.slash) stats.slashCommands++;
+      if (c.interrupt) stats.interrupts++;
+      if (c.rejection) stats.rejections++;
+      groups(c);
+    },
+    finish() {
+      stats.sessions = promptSessions.size;
+      stats.promptsPerDay = stats.range.daysKept ? Math.round((stats.prompts / stats.range.daysKept) * 10) / 10 : 0;
+      stats.comeBackLater = stats.sessions < 3;
+      groups(null);
+    },
+  };
+}
+
+// Stat groups: each is called with every non-duplicate classified record, then once with c = null at the
+// end of the pass. `st` is the group's own scratch object. A later ticket fills only its own function.
+
+// ---------------------------------------------------------------------------------------------
+// Stat group: time
+// ---------------------------------------------------------------------------------------------
+
+function statTime(stats, c, st) {}
+
+// ---------------------------------------------------------------------------------------------
+// Stat group: work
+// ---------------------------------------------------------------------------------------------
+
+function statWork(stats, c, st) {}
+
+// ---------------------------------------------------------------------------------------------
+// Stat group: models
+// ---------------------------------------------------------------------------------------------
+
+function statModels(stats, c, st) {}
+
+// ---------------------------------------------------------------------------------------------
+// Stat group: words
+// ---------------------------------------------------------------------------------------------
+
+function statWords(stats, c, st) {}
+
+// ---------------------------------------------------------------------------------------------
 // Roaster (pipeline stages 3-5): added by the roast tickets
 // ---------------------------------------------------------------------------------------------
 
@@ -154,6 +256,7 @@ async function main() {
   const started = Date.now();
   const stats = emptyStats();
   const rangeTracker = makeRangeTracker();
+  const agg = makeAggregator(stats);
   const tty = process.stderr.isTTY;
   const fmt = (n) => n.toLocaleString('en-US');
   let lastDraw = 0;
@@ -164,8 +267,12 @@ async function main() {
   };
   if (!tty) console.error(`Parsing ${fmt(files.length)} files...`);
 
-  await readTranscripts(files, (rec) => { if (rec.type !== 'pr-link' || rec.timestamp !== undefined) rangeTracker.add(rec); }, stats.skipped, onProgress);
+  await readTranscripts(files, (rec, file) => {
+    if (rec.type !== 'pr-link' || rec.timestamp !== undefined) rangeTracker.add(rec);
+    agg.add(rec, file);
+  }, stats.skipped, onProgress);
   stats.range = rangeTracker.range();
+  agg.finish();
 
   writeFileSync(values.out, buildPage(stats));
   const secs = ((Date.now() - started) / 1000).toFixed(1);

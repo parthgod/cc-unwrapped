@@ -12,7 +12,7 @@ test('range in the embedded JSON matches the fixture, in local dates', () => {
 
 test('done line reports skipped lines for a fixture with one malformed line', () => {
   const r = run(fixture('core'));
-  assert.match(r.stdout, /Done: 2 files in \d+\.\ds, skipped 1 lines/);
+  assert.match(r.stdout, /Done: 5 files in \d+\.\ds, skipped 1 lines/);
   assert.equal(r.stats.skipped.lines, 1);
 });
 
@@ -44,4 +44,36 @@ test('stats JSON escapes every "<" and carries every Stats key', () => {
   for (const k of ['range', 'sessions', 'prompts', 'slashCommands', 'promptsPerDay', 'activeHours', 'peakHour', 'heatmap', 'longestSession', 'longestStreakDays', 'busiestDay', 'tools', 'lines', 'prs', 'languages', 'projects', 'models', 'tokens', 'apiCost', 'words', 'interrupts', 'rejections', 'longestPromptChars', 'archetype', 'roast', 'card', 'comeBackLater', 'skipped']) assert.ok(k in stats, k);
   assert.equal(stats.heatmap.length, 7);
   assert.equal(stats.words.swearsByWeekday.length, 7);
+});
+
+test('Prompt and Session counts: compaction summary, isMeta, tool-result-only, image-only, task notice and duplicates are not Prompts', () => {
+  const { stats } = run(fixture('core'));
+  // Prompts: hello, "fix the bug" (leading whitespace), "run the tests", "resume and continue", "add a test".
+  // Sessions: sess-1, sess-2 (resumed, one new Prompt), sess-3; sess-4 only repeats records.
+  assert.equal(stats.prompts, 5);
+  assert.equal(stats.sessions, 3);
+  assert.equal(stats.promptsPerDay, 1.7);
+  assert.equal(stats.comeBackLater, false);
+});
+
+test('slash commands count in both forms, <command-name> first and <command-message> first', () => {
+  assert.equal(run(fixture('core')).stats.slashCommands, 2);
+});
+
+test('Interrupts and Rejections count once each, repeats in resumed files excluded', () => {
+  const { stats } = run(fixture('core'));
+  assert.equal(stats.interrupts, 1);
+  assert.equal(stats.rejections, 1);
+});
+
+test('a drifted user record is skipped and counted while an unknown record type is ignored', () => {
+  const { stats } = run(fixture('core'));
+  assert.equal(stats.skipped.records, 1);
+  assert.equal(stats.skipped.lines, 1);
+});
+
+test('fewer than 3 Sessions sets comeBackLater', () => {
+  const { stats } = run(fixture('two-sessions'));
+  assert.equal(stats.sessions, 2);
+  assert.equal(stats.comeBackLater, true);
 });
