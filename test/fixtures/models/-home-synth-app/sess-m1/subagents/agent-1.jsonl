@@ -1,0 +1,1 @@
+{"type":"assistant","uuid":"m1-s1","timestamp":"2026-11-05T05:00:15.000Z","sessionId":"sess-m1","isSidechain":true,"message":{"id":"msg-5","role":"assistant","model":"mystery-model-9","content":[{"type":"text","text":"Searching."}],"usage":{"input_tokens":400000,"output_tokens":100000,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}

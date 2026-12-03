@@ -1,0 +1,3 @@
+{"type":"user","uuid":"c2-u1","timestamp":"2026-11-06T09:00:00.000Z","sessionId":"c2","cwd":"/home/synth/kiln","message":{"role":"user","content":"polish the widget lattice"}}
+{"type":"assistant","uuid":"c2-a1","timestamp":"2026-11-06T09:06:00.000Z","sessionId":"c2","message":{"id":"c-m4","role":"assistant","model":"claude-opus-5-5-20260101","content":[{"type":"tool_use","id":"t9","name":"Write","input":{"file_path":"/home/synth/kiln/README.md","content":"l1\nl2\nl3"}}]}}
+{"type":"user","uuid":"c2-r1","timestamp":"2026-11-06T09:12:00.000Z","sessionId":"c2","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t9","content":"ok"}]},"toolUseResult":{"type":"create","filePath":"/home/synth/kiln/README.md","content":"l1\nl2\nl3","structuredPatch":[]}}

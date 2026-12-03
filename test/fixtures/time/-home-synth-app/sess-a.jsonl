@@ -1,0 +1,5 @@
+{"type": "user", "uuid": "a1", "timestamp": "2026-11-03T20:30:00.000Z", "sessionId": "sess-a", "cwd": "/home/synth/app", "message": {"role": "user", "content": "first"}}
+{"type": "user", "uuid": "a2", "timestamp": "2026-11-03T20:40:00.000Z", "sessionId": "sess-a", "cwd": "/home/synth/app", "message": {"role": "user", "content": "second"}}
+{"type": "assistant", "uuid": "a3", "timestamp": "2026-11-03T20:50:00.000Z", "sessionId": "sess-a", "message": {"id": "m_a3", "role": "assistant", "model": "claude-opus-4-5", "content": [{"type": "text", "text": "ok"}]}}
+{"type": "user", "uuid": "a4", "timestamp": "2026-11-03T21:35:00.000Z", "sessionId": "sess-a", "cwd": "/home/synth/app", "message": {"role": "user", "content": "after the break"}}
+{"type": "assistant", "uuid": "a5", "timestamp": "2026-11-03T22:00:00.000Z", "sessionId": "sess-a", "message": {"id": "m_a5", "role": "assistant", "model": "claude-opus-4-5", "content": [{"type": "text", "text": "ok"}]}}

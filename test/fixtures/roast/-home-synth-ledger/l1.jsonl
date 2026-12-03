@@ -1,0 +1,12 @@
+{"type":"user","uuid":"l1-u0","timestamp":"2026-11-10T04:19:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"role":"user","content":"refactor helper module m into its own file"}}
+{"type":"assistant","uuid":"l1-a0","timestamp":"2026-11-10T04:20:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"id":"l1-m0","role":"assistant","model":"acme-proxy-gpt","content":[{"type":"tool_use","id":"l1-t0","name":"Edit","input":{}}],"usage":{"input_tokens":10,"output_tokens":5}}}
+{"type":"user","uuid":"l1-u1","timestamp":"2026-11-10T04:21:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"role":"user","content":"damn it, the linter again"}}
+{"type":"assistant","uuid":"l1-a1","timestamp":"2026-11-10T04:22:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"id":"l1-m1","role":"assistant","model":"claude-haiku-4-5","content":[{"type":"tool_use","id":"l1-t1","name":"Bash","input":{}}],"usage":{"input_tokens":10,"output_tokens":5}}}
+{"type":"user","uuid":"l1-u2","timestamp":"2026-11-10T04:23:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"role":"user","content":"refactor helper module n into its own file"}}
+{"type":"user","uuid":"l1-u3","timestamp":"2026-11-10T04:24:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"role":"user","content":"refactor helper module o into its own file"}}
+{"type":"user","uuid":"l1-u4","timestamp":"2026-11-10T04:25:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"role":"user","content":"ffs stop adding comments"}}
+{"type":"user","uuid":"l1-u5","timestamp":"2026-11-10T04:26:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"role":"user","content":"refactor helper module p into its own file"}}
+{"type":"user","uuid":"l1-u6","timestamp":"2026-11-10T04:27:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"role":"user","content":"refactor helper module q into its own file"}}
+{"type":"user","uuid":"l1-u7","timestamp":"2026-11-10T04:28:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"role":"user","content":"why is this crap so slow"}}
+{"type":"user","uuid":"l1-u8","timestamp":"2026-11-10T04:29:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"role":"user","content":"refactor helper module r into its own file"}}
+{"type":"user","uuid":"l1-u9","timestamp":"2026-11-10T04:30:00.000Z","sessionId":"l1","cwd":"/home/synth/ledger","message":{"role":"user","content":"refactor helper module s into its own file"}}

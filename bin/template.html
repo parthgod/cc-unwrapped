@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude Code, Unwrapped</title>
+<style>
+  /* ==== shell: player, progress bar, shared Slide parts ==== */
+  html, body { margin: 0; height: 100%; background: #0a0a10; color: #fff; overflow: hidden;
+    font-family: "Arial Black", "Helvetica Neue", Arial, system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 800;
+    -webkit-tap-highlight-color: transparent; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #backdrop { position: absolute; inset: -120px; filter: blur(90px); opacity: .45; }
+  #col { position: relative; height: 85vh; aspect-ratio: 9 / 16; max-width: 100vw; border-radius: 24px; overflow: hidden;
+    container-type: size; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); user-select: none; -webkit-user-select: none; }
+  @media (max-width: 600px) {
+    #backdrop { display: none; }
+    #col { width: 100vw; height: 100vh; height: 100dvh; max-width: none; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+  }
+  #bar { position: absolute; top: 3.3cqw; left: 3.3cqw; right: 3.3cqw; display: flex; gap: 1cqw; z-index: 5; color: var(--ink, #fff); }
+  #bar i { flex: 1; height: 1cqw; min-height: 3px; border-radius: 2px; background: currentColor; opacity: .3; }
+  #bar i.on { opacity: 1; }
+  .slide { position: absolute; inset: 0; box-sizing: border-box; padding: 14cqw 6.5cqw 8cqw; display: flex; flex-direction: column;
+    justify-content: flex-end; gap: 3cqw; color: var(--ink, #fff); overflow: hidden; line-height: 1.1; }
+  .slide > * { position: relative; }
+  .sh { position: absolute !important; display: block; }
+  .kicker { font-size: 3.3cqw; letter-spacing: .16em; text-transform: uppercase; font-weight: 800; }
+  .hero { font-size: 23cqw; letter-spacing: -.04em; line-height: .9; font-weight: 900; overflow-wrap: anywhere; }
+  .label { font-size: 5.8cqw; font-weight: 800; }
+  .tag { align-self: flex-start; background: var(--ink); color: var(--pop, #fff); font-size: 10cqw; letter-spacing: -.02em;
+    padding: 1.4cqw 3.7cqw; border-radius: 3.3cqw; transform: rotate(-2deg); font-weight: 900; }
+  .quip { font-size: 5.1cqw; font-weight: 700; line-height: 1.2; max-width: 80cqw; }
+  .ctrs { display: flex; flex-direction: column; gap: 2.8cqw; }
+  .ctrs.grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .ctr { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; border-radius: 4.6cqw; padding: 1.4cqw 4.2cqw;
+    background: var(--pop, #fff); color: var(--ink, #000); min-width: 0; }
+  .ctr.alt { background: var(--ink); color: var(--pop, #fff); }
+  .ctrs.grid .ctr { flex-direction: column; align-items: flex-start; padding: 3cqw 4cqw; }
+  .ctr b { font-size: 21cqw; letter-spacing: -.04em; line-height: 1; font-weight: 900; }
+  .ctrs.grid .ctr b { font-size: 13cqw; }
+  .ctr span { font-size: 7cqw; font-weight: 800; }
+  .ctrs.grid .ctr span { font-size: 4.6cqw; }
+  .vs { align-self: center; font-size: 4.6cqw; letter-spacing: .1em; font-weight: 900; }
+  .foot { font-size: 4cqw; font-weight: 700; }
+  .bars { display: flex; flex-direction: column; gap: 2.6cqw; }
+  .bars .row { min-width: 0; }
+  .bars .top { display: flex; justify-content: space-between; gap: 2cqw; font-size: 4cqw; font-weight: 800; margin-bottom: .8cqw; }
+  .bars .top span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .bars .track { height: 4.6cqw; border-radius: 2.3cqw; background: rgba(0, 0, 0, .18); }
+  .bars .fill { height: 100%; border-radius: 2.3cqw; background: var(--ink); }
+  .bars .fill.hot { background: var(--pop, var(--ink)); }
+
+  /* ==== slide: cover ==== */
+  .s-cover { background: linear-gradient(160deg, #FF2E93 0%, #7A1BFF 55%, #2A0E8F 100%); --ink: #fff; --pop: #C6FF3D; }
+  .s-cover .sh1 { width: 77cqw; height: 77cqw; right: -23cqw; top: 14cqw; background: #C6FF3D; border-radius: 58% 42% 61% 39% / 45% 56% 44% 55%; }
+  .s-cover .sh2 { width: 40cqw; height: 40cqw; left: -12cqw; top: 35cqw; border: 6cqw solid #00E5FF; border-radius: 50%; box-sizing: border-box; }
+  .s-cover .sh3 { width: 28cqw; height: 28cqw; left: 35cqw; top: 58cqw; background: #FFE14D; border-radius: 7cqw; transform: rotate(18deg); }
+  .s-cover { padding-top: 0; gap: 3.7cqw; }
+  .s-cover .chip { align-self: flex-start; background: #C6FF3D; color: #12001F; font-size: 3.7cqw; font-weight: 800; padding: 1.9cqw 3.3cqw; border-radius: 999px; }
+  .s-cover h1 { margin: 0; text-transform: uppercase; letter-spacing: -.03em; line-height: .95; font-weight: 900; }
+  .s-cover h1 span { display: block; font-size: 10.7cqw; }
+  .s-cover h1 span + span { font-size: 11.2cqw; color: #C6FF3D; white-space: nowrap; }
+  .s-cover .quip { font-size: 5.6cqw; font-weight: 800; line-height: 1.15; max-width: 79cqw; }
+  .s-cover .legal { font-size: 2.8cqw; font-weight: 700; opacity: .9; margin-top: 2.3cqw; }
+
+  /* ==== slide: prompts ==== */
+  .s-prompts { background: linear-gradient(165deg, #C6FF3D 0%, #2EE6A6 100%); --ink: #12001F; --pop: #C6FF3D; }
+  .s-prompts .sh1 { width: 70cqw; height: 70cqw; right: -25.6cqw; bottom: -14cqw; background: #FF2E93; border-radius: 44% 56% 38% 62% / 55% 40% 60% 45%; }
+  .s-prompts .sh2 { width: 44cqw; height: 44cqw; left: -16cqw; top: 21cqw; background: #7A1BFF; border-radius: 50%; }
+  .s-prompts .sh3 { width: 21cqw; height: 21cqw; right: 9.3cqw; top: 18.6cqw; border: 3.7cqw solid #12001F; border-radius: 50%; box-sizing: border-box; }
+  .s-prompts, .s-activeHours, .s-busiestDay { padding-top: 0; }
+
+  /* ==== slide: activeHours ==== */
+  .s-activeHours { background: linear-gradient(165deg, #FFE14D 0%, #FF7A1A 100%); --ink: #12001F; --pop: #FFE14D; }
+  .s-activeHours .sh1 { width: 66cqw; height: 66cqw; right: -20cqw; top: 16cqw; background: #FF2E93; border-radius: 50%; }
+  .s-activeHours .sh2 { width: 30cqw; height: 30cqw; left: -8cqw; top: 40cqw; background: #7A1BFF; border-radius: 7cqw; transform: rotate(20deg); }
+  .s-activeHours .sh3 { width: 18cqw; height: 18cqw; left: 40cqw; top: 22cqw; border: 3.7cqw solid #12001F; border-radius: 50%; box-sizing: border-box; }
+
+  /* ==== slide: peakHour ==== */
+  .s-peakHour { background: linear-gradient(170deg, #3A1BFF 0%, #0B5BEA 60%, #12009A 100%); --ink: #fff; --pop: #FFE14D; gap: 3.3cqw; }
+  .s-peakHour .sh1 { width: 60.5cqw; height: 60.5cqw; right: -21cqw; top: 11.6cqw; background: #FF2E93; border-radius: 50%; }
+  .s-peakHour .sh2 { width: 35cqw; height: 35cqw; left: -9.3cqw; top: 22cqw; background: #00E5FF; border-radius: 40% 60% 55% 45% / 50% 40% 60% 50%; }
+  .s-peakHour .hero { color: #FFE14D; font-size: 26cqw; line-height: .85; }
+  .heat { background: rgba(10, 0, 60, .55); border-radius: 4.2cqw; padding: 3.3cqw 2.8cqw 2.3cqw; }
+  .heat .hrow { display: flex; align-items: center; gap: 1cqw; margin-bottom: .7cqw; }
+  .heat .hday { width: 6cqw; font-size: 2.6cqw; font-weight: 700; }
+  .heat .cells { flex: 1; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: .5cqw; }
+  .heat .cells i { display: block; height: 3cqw; border-radius: .7cqw; background: rgba(255, 255, 255, .14); }
+  .heat .cells i.h1 { background: #7C8CFF; } .heat .cells i.h2 { background: #B9C2FF; }
+  .heat .cells i.h3 { background: #FFC23D; } .heat .cells i.h4 { background: #FFE14D; }
+  .heat .axis { display: flex; justify-content: space-between; margin: 1.4cqw 0 0 7cqw; font-size: 2.6cqw; font-weight: 700; }
+
+  /* ==== slide: longest ==== */
+  .s-longest { background: linear-gradient(165deg, #00E5FF 0%, #2A6BFF 100%); --ink: #0A0030; --pop: #00E5FF; }
+  .s-longest .sh1 { width: 56cqw; height: 56cqw; right: -18cqw; top: 15cqw; background: #FFE14D; border-radius: 58% 42% 61% 39% / 45% 56% 44% 55%; }
+  .s-longest .sh2 { width: 26cqw; height: 26cqw; left: -7cqw; top: 20cqw; border: 5cqw solid #FF2E93; border-radius: 50%; box-sizing: border-box; }
+  .s-longest .ctr + .vs + .ctr { background: var(--ink); color: var(--pop); }
+  .s-longest .ctr b { font-size: 12cqw; white-space: nowrap; }
+  .s-longest .ctr span { font-size: 5cqw; }
+
+  /* ==== slide: busiestDay ==== */
+  .s-busiestDay { background: linear-gradient(165deg, #FF2E93 0%, #D93A0B 100%); --ink: #fff; --pop: #FFE14D; }
+  .s-busiestDay .sh1 { width: 64cqw; height: 64cqw; right: -22cqw; top: 14cqw; background: #C6FF3D; border-radius: 48% 52% 60% 40% / 50% 45% 55% 50%; }
+  .s-busiestDay .sh2 { width: 30cqw; height: 30cqw; left: -8cqw; top: 44cqw; border: 5cqw solid #00E5FF; border-radius: 50%; box-sizing: border-box; }
+  .s-busiestDay .hero { color: #FFE14D; }
+  .s-busiestDay .tag { color: #FF2E93; background: #fff; }
+
+  /* ==== slide: tools ==== */
+  .s-tools { background: linear-gradient(165deg, #FFD60A 0%, #FF5A1F 100%); --ink: #12001F; --pop: #FFD60A; }
+  .s-tools .sh1 { width: 56cqw; height: 56cqw; right: -18.6cqw; top: 9.3cqw; background: #FF2E93; border-radius: 55% 45% 40% 60% / 50% 55% 45% 50%; }
+  .s-tools .sh2 { width: 28cqw; height: 28cqw; left: -9.3cqw; top: 8cqw; border: 5cqw solid #7A1BFF; border-radius: 50%; box-sizing: border-box; }
+  .s-tools .hero, .s-models .hero { white-space: pre-line; font-size: 17.7cqw; line-height: 1; }
+
+  /* ==== slide: code ==== */
+  .s-code { background: linear-gradient(165deg, #2EE6A6 0%, #0A8F6A 100%); --ink: #031A12; --pop: #2EE6A6; }
+  .s-code .sh1 { width: 58cqw; height: 58cqw; right: -19cqw; top: 12cqw; background: #FFE14D; border-radius: 50%; }
+  .s-code .sh2 { width: 28cqw; height: 28cqw; left: -8cqw; top: 36cqw; background: #FF2E93; border-radius: 7cqw; transform: rotate(18deg); }
+  .s-code .ctr b { font-size: 12cqw; white-space: nowrap; }
+  .s-code .ctr span { font-size: 5cqw; }
+
+  /* ==== slide: languages ==== */
+  .s-languages { background: linear-gradient(165deg, #7A1BFF 0%, #FF2E93 100%); --ink: #fff; --pop: #C6FF3D; }
+  .s-languages { gap: 2.4cqw; }
+  .s-languages .sh1 { width: 34cqw; height: 34cqw; right: -12cqw; top: 8cqw; background: #00E5FF; border-radius: 50%; opacity: .9; }
+  .s-languages .sh2 { width: 26cqw; height: 26cqw; left: -8cqw; top: 9cqw; background: #FFE14D; border-radius: 7cqw; transform: rotate(18deg); }
+  .s-languages .bars { gap: 1.8cqw; }
+  .s-languages .plist { display: flex; flex-direction: column; gap: 1.2cqw; margin-top: 1cqw; }
+  .s-languages .proj { display: flex; justify-content: space-between; gap: 2cqw; align-items: center; cursor: pointer; font-size: 4cqw;
+    background: rgba(10, 0, 60, .45); border-radius: 3cqw; padding: 1.2cqw 3.3cqw; }
+  .s-languages .proj span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; filter: blur(1.1cqw); transition: filter .15s; }
+  .s-languages .proj.revealed span:first-child { filter: none; }
+  .s-languages .proj span + span { color: var(--pop); }
+
+  /* ==== slide: models ==== */
+  .s-models { background: linear-gradient(165deg, #FFE14D 0%, #FF2E93 100%); --ink: #1A0014; --pop: #FFE14D; }
+  .s-models .sh1 { width: 60cqw; height: 60cqw; right: -20cqw; top: 10cqw; background: #7A1BFF; border-radius: 48% 52% 60% 40% / 50% 45% 55% 50%; }
+  .s-models .sh2 { width: 26cqw; height: 26cqw; left: -7cqw; top: 30cqw; background: #00E5FF; border-radius: 7cqw; transform: rotate(22deg); }
+
+  /* ==== slide: tokens ==== */
+  .s-tokens { background: linear-gradient(160deg, #4A1BFF 0%, #0B5BEA 100%); --ink: #fff; --pop: #C6FF3D; gap: 2.8cqw; }
+  .s-tokens .sh1 { width: 65cqw; height: 65cqw; right: -23cqw; top: 7cqw; background: #FF2E93; border-radius: 50%; }
+  .s-tokens .sh2 { width: 40cqw; height: 40cqw; left: -14cqw; top: 22cqw; background: #00E5FF; border-radius: 62% 38% 46% 54% / 48% 60% 40% 52%; opacity: .9; }
+  .s-tokens .hero { font-size: 26cqw; line-height: .85; }
+  .s-tokens .total { font-size: 3.6cqw; font-weight: 700; }
+  .s-tokens .bill { display: flex; align-items: center; gap: 3.7cqw; background: rgba(10, 0, 60, .6); border-radius: 4.6cqw; padding: 3.3cqw 3.7cqw; }
+  .s-tokens .ring { flex: none; width: 21cqw; height: 21cqw; border-radius: 50%; display: grid; place-items: center;
+    background: conic-gradient(var(--pop) calc(var(--p) * 1%), rgba(255, 255, 255, .22) 0); }
+  .s-tokens .ring span { width: 15cqw; height: 15cqw; border-radius: 50%; display: grid; place-items: center; background: #0B1D8A; font-size: 4.6cqw; font-weight: 900; }
+  .s-tokens .usd { font-size: 10cqw; letter-spacing: -.03em; color: var(--pop); line-height: 1; font-weight: 900; }
+  .s-tokens .bill small { display: block; font-size: 3.3cqw; font-weight: 700; margin-top: 1cqw; }
+
+  /* ==== slide: swears ==== */
+  .s-swears { background: linear-gradient(165deg, #FF4D8D 0%, #FF9A1F 100%); --ink: #1A0014; --pop: #C6FF3D; gap: 2.8cqw; }
+  .s-swears .sh1 { width: 51cqw; height: 51cqw; right: -16cqw; top: 9cqw; background: #7A1BFF; border-radius: 48% 52% 60% 40% / 50% 45% 55% 50%; }
+  .s-swears .sh2 { width: 25.6cqw; height: 25.6cqw; left: -7cqw; top: 25.6cqw; background: #FFE14D; border-radius: 6cqw; transform: rotate(24deg); }
+  .s-swears .ctr b { font-size: 16cqw; white-space: nowrap; }
+  .s-swears .ctr span { font-size: 7cqw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .s-swears .wk { display: flex; align-items: flex-end; gap: 1.9cqw; height: 18cqw; padding: 0 1cqw; }
+  .s-swears .wk div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: .5cqw; font-size: 2.8cqw; font-weight: 800; }
+  .s-swears .wk i { display: block; width: 100%; min-height: .6cqw; border-radius: 1.2cqw; background: var(--ink); }
+
+  /* ==== slide: interrupts ==== */
+  .s-interrupts { background: linear-gradient(165deg, #C6FF3D 0%, #00E5FF 100%); --ink: #12001F; --pop: #C6FF3D; }
+  .s-interrupts .sh1 { width: 56cqw; height: 56cqw; right: -18cqw; top: 12cqw; background: #FF2E93; border-radius: 55% 45% 40% 60% / 50% 55% 45% 50%; }
+  .s-interrupts .sh2 { width: 26cqw; height: 26cqw; left: -7cqw; top: 22cqw; border: 5cqw solid #7A1BFF; border-radius: 50%; box-sizing: border-box; }
+  .s-interrupts .ctrs.grid .ctr b { white-space: nowrap; }
+
+  /* ==== slide: archetype ==== */
+  .s-archetype { background: linear-gradient(170deg, #12001F 0%, #5B00FF 60%, #FF2E93 100%); --ink: #fff; --pop: #C6FF3D; gap: 3.3cqw; }
+  .s-archetype .sh1 { width: 60cqw; height: 60cqw; right: -21cqw; top: 9cqw; background: #C6FF3D; border-radius: 50%; opacity: .95; }
+  .s-archetype .sh2 { width: 35cqw; height: 35cqw; left: -12cqw; top: 40cqw; border: 5.6cqw solid #00E5FF; border-radius: 50%; box-sizing: border-box; }
+  .s-archetype .title { font-size: 11.6cqw; letter-spacing: -.03em; line-height: .95; color: var(--pop); text-transform: uppercase; font-weight: 900; overflow-wrap: anywhere; }
+  .s-archetype.tall .sh { opacity: .22; }
+  .s-archetype .title.long { font-size: 8.4cqw; }
+  .s-archetype .cardline { font-size: 5.8cqw; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+  .s-archetype .roast { background: #fff; color: #12001F; border-radius: 5cqw; padding: 4.2cqw 4.7cqw; display: flex; flex-direction: column; gap: 1.4cqw;
+    font-size: 3.9cqw; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .s-archetype .roast .kicker { font-size: 2.8cqw; color: #B3005F; }
+
+  /* ==== slide: comeBackLater ==== */
+  .s-comeBackLater { background: linear-gradient(165deg, #FFE14D 0%, #FF9E2C 100%); --ink: #12001F; --pop: #FFE14D; padding: 0 6.5cqw 9.3cqw; gap: 3.3cqw; }
+  .s-comeBackLater .sh1 { width: 58cqw; height: 58cqw; right: -14cqw; top: 18.6cqw; background: #fff; border-radius: 4cqw; transform: rotate(14deg); box-shadow: 1.9cqw 2.3cqw 0 rgba(18, 0, 31, .25); }
+  .s-comeBackLater .sh1::after { content: ''; position: absolute; left: 0; right: 0; top: 42%; border-top: .5cqw solid rgba(18, 0, 31, .3); }
+  .s-comeBackLater .sh2 { width: 32.5cqw; height: 32.5cqw; left: -9.3cqw; top: 46.5cqw; border: 5cqw solid #FF2E93; border-radius: 50%; box-sizing: border-box; }
+  .s-comeBackLater .hero { font-size: 14.4cqw; line-height: .95; }
+  .s-comeBackLater .label { font-size: 7cqw; line-height: 1.1; }
+  .s-comeBackLater .quip { font-size: 5.1cqw; max-width: 74cqw; }
+
+  /* ==== slide: shareCard ==== */
+  .s-shareCard { background: linear-gradient(160deg, #00B8E6 0%, #6A12F0 60%, #C4106A 100%); --ink: #fff; --pop: #C6FF3D;
+    align-items: center; justify-content: flex-start; padding-top: 11cqw; gap: 2.8cqw; }
+  .s-shareCard .sh1 { width: 40cqw; height: 40cqw; left: -18cqw; top: 26cqw; background: #C6FF3D; border-radius: 50%; opacity: .9; }
+  .s-shareCard .sh2 { width: 26cqw; height: 26cqw; right: 4cqw; bottom: -16cqw; background: #FFE14D; border-radius: 11.6cqw; transform: rotate(20deg); opacity: .9; }
+  .s-shareCard .wrap { font-size: 7.9cqw; letter-spacing: -.03em; font-weight: 900; }
+  .s-shareCard canvas { width: 55cqw; height: auto; border-radius: 2.8cqw; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); transform: rotate(-2deg); }
+  .s-shareCard .btns { display: flex; flex-direction: column; gap: 2.3cqw; width: 76.7cqw; margin-top: 3.3cqw; }
+  .s-shareCard button { height: 12cqw; border: 0; border-radius: 999px; font: inherit; font-weight: 900; font-size: 4.2cqw; cursor: pointer;
+    background: #C6FF3D; color: #12001F; }
+  .s-shareCard button.alt { border: .7cqw solid #fff; background: #12001F; color: #fff; }
+  .s-shareCard .note { font-size: 2.8cqw; font-weight: 700; }
+
+  /* ==== end of slide CSS ==== */
+</style>
+</head>
+<body>
+<div id="stage"><div id="backdrop"></div><div id="col"><div id="bar"></div></div></div>
+<script type="application/json" id="stats">__STATS_JSON__</script>
+<script>
+(function () {
+  var stats = JSON.parse(document.getElementById('stats').textContent);
+
+  // ==== shared: text helper, formatting, Slide shell, layout builders ====
+
+  // The one way transcript- or model-derived text reaches the DOM: textContent, never innerHTML.
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = String(text);
+    return n;
+  }
+  function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
+  // 999 -> "999", 4812 -> "4.8k", 48210 -> "48k", 310000000 -> "310M", 41700000000 -> "41.7B".
+  function fmtCompact(n) {
+    var units = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'k']];
+    if (Math.abs(n) < 1000) return String(Math.round(n));
+    for (var i = 0; i < units.length; i++) {
+      if (Math.abs(n) < units[i][0]) continue;
+      var v = n / units[i][0];
+      var s = (units[i][1] === 'k' && v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
+      if (s >= 1000 && i > 0) { s = 1; i--; } // 999.96k rounds up to the next unit
+      return String(s) + units[i][1];
+    }
+  }
+  var pctLabel = function (x) { return Math.round(x.share * 100) + '%'; };
+  // Prompts a day: one decimal under 10 (1.7, 0.4), compact above.
+  function fmtPerDay(n) { return n < 10 ? String(Math.round(n * 10) / 10) : fmtCompact(n); }
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function fmtDay(iso) { var p = iso.split('-'); return Number(p[2]) + ' ' + MONTHS[Number(p[1]) - 1]; }
+  // "15 Oct - 3 Dec 2026", with a year on both ends when they differ.
+  function fmtRange(r) {
+    var y1 = r.first.slice(0, 4), y2 = r.last.slice(0, 4);
+    return fmtDay(r.first) + (y1 === y2 ? '' : ' ' + y1) + ' - ' + fmtDay(r.last) + ' ' + y2;
+  }
+
+  // A Slide's root node. Its class s-<name> carries the gradient and colours (--ink, --pop) from that Slide's CSS block.
+  function slideShell(name) { var s = el('div', 'slide s-' + name); return s; }
+  function addShapes(slide, n) {
+    for (var i = 1; i <= n; i++) slide.appendChild(el('i', 'sh sh' + i));
+  }
+
+  // S2 layout: kicker, hero number, label line, optional tag, Quip.
+  function layoutHero(o) {
+    var f = document.createDocumentFragment();
+    if (o.kicker) f.appendChild(el('div', 'kicker', o.kicker));
+    f.appendChild(el('div', 'hero', o.number));
+    if (o.label) f.appendChild(el('div', 'label', o.label));
+    if (o.tag) f.appendChild(el('div', 'tag', o.tag));
+    if (o.quip) f.appendChild(el('div', 'quip', o.quip));
+    return f;
+  }
+  // S12 layout: side-by-side big counters ({value, label}); two or fewer stack with "VS", more make a 2-column grid.
+  // o.extra is an optional node (e.g. weekday bars), o.footer an optional small line.
+  function layoutCounters(o) {
+    var f = document.createDocumentFragment();
+    var grid = o.counters.length > 2;
+    if (o.kicker) f.appendChild(el('div', 'kicker', o.kicker));
+    var box = el('div', 'ctrs' + (grid ? ' grid' : ''));
+    o.counters.forEach(function (c, i) {
+      if (!grid && i > 0) box.appendChild(el('div', 'vs', 'VS'));
+      var d = el('div', i % 2 ? 'ctr alt' : 'ctr'); // .alt, not :nth-child(even): the VS divider is a sibling
+      d.append(el('span', null, c.label), el('b', null, c.value));
+      box.appendChild(d);
+    });
+    f.appendChild(box);
+    if (o.extra) f.appendChild(o.extra);
+    if (o.footer) f.appendChild(el('div', 'foot', o.footer));
+    if (o.quip) f.appendChild(el('div', 'quip', o.quip));
+    return f;
+  }
+  // S7 layout: kicker, optional headline, ranked bars ({label, text, value}; the largest value fills the track), Quip.
+  // o.extra is an optional node placed beneath the bars.
+  function layoutBars(o) {
+    var f = document.createDocumentFragment();
+    if (o.kicker) f.appendChild(el('div', 'kicker', o.kicker));
+    if (o.headline) f.appendChild(el('div', 'hero', o.headline));
+    var max = Math.max.apply(null, o.rows.map(function (r) { return r.value; }).concat([0])) || 1;
+    var box = el('div', 'bars');
+    o.rows.forEach(function (r) {
+      var row = el('div', 'row');
+      var top = el('div', 'top');
+      top.append(el('span', null, r.label), el('span', null, r.text));
+      var fill = el('div', 'fill');
+      fill.style.width = Math.max(0, r.value / max * 100) + '%';
+      var track = el('div', 'track');
+      track.appendChild(fill);
+      row.append(top, track);
+      box.appendChild(row);
+    });
+    f.appendChild(box);
+    if (o.extra) f.appendChild(o.extra);
+    if (o.quip) f.appendChild(el('div', 'quip', o.quip));
+    return f;
+  }
+
+  // ==== slide: cover ====
+  function slideCover(stats) {
+    var s = slideShell('cover');
+    addShapes(s, 3);
+    var h1 = el('h1');
+    h1.append(el('span', null, 'Claude Code,'), el('span', null, 'Unwrapped'));
+    var n = stats.range.daysKept;
+    var quip = n < 30 ? 'Only ' + n + ' days survived the purge. Imagine the ones that didn’t.'
+      : n < 90 ? n + ' days your machine bothered to remember.'
+      : n + ' days. Your machine has seen things.';
+    s.append(el('div', 'chip', fmtRange(stats.range)), h1, el('div', 'quip', quip), el('div', 'legal', 'not affiliated with Anthropic'));
+    return s;
+  }
+
+  // ==== slide: prompts ====
+  // Big counts: 6+ digits go compact ("482k") so the hero fits the 9:16 column.
+  function big(n) { return n >= 100000 ? fmtCompact(n) : fmtInt(n); }
+  function slidePrompts(stats) {
+    var n = stats.prompts;
+    var quip = n < 1000 ? 'Only ' + fmtInt(n) + ' prompts. Claude barely knows you, you commitment-phobic bastard.'
+      : n < 10000 ? 'Claude has heard from you more than your mum has. Fucking call her.'
+      : fmtInt(n) + ' prompts. Touch grass, you absolute lunatic.';
+    var s = slideShell('prompts');
+    addShapes(s, 3);
+    s.appendChild(layoutHero({ kicker: 'Prompts', number: big(n), label: 'prompts across ' + big(stats.sessions) + ' sessions.',
+      tag: fmtPerDay(stats.promptsPerDay) + ' a day.', quip: quip }));
+    return s;
+  }
+
+  // ==== slide: activeHours ====
+  function slideActiveHours(stats) {
+    var h = stats.activeHours;
+    var quip = h < 50 ? fmtInt(h) + ' hours. A hobby. Cute. Come back when you stop being a coward.'
+      : h < 500 ? fmtInt(h) + ' hours. That’s not a hobby, that’s a second job with no pay.'
+      : fmtInt(h) + ' hours. Your family has filed a missing-person report, you absolute disaster.';
+    var perDay = stats.range.daysKept > 0 ? Math.round(h / stats.range.daysKept * 10) / 10 : 0;
+    var s = slideShell('activeHours');
+    addShapes(s, 3);
+    s.appendChild(layoutHero({ kicker: 'Active hours', number: big(h), label: 'hours with Claude.',
+      tag: (perDay >= 100 ? fmtCompact(perDay) : perDay) + ' h a day.', quip: quip }));
+    return s;
+  }
+
+  // ==== slide: peakHour ====
+  function fmtHour(h) { return (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? ' AM' : ' PM'); }
+  function slidePeakHour(stats) {
+    var h = stats.peakHour, t = fmtHour(h);
+    var quip = (h >= 22 || h <= 4) ? 'Your peak hour was ' + t + '. Nothing good happens at ' + t + '. Except, apparently, refactors. Go the fuck to sleep.'
+      : h <= 11 ? 'Peak hour ' + t + '. A morning person. Nobody likes you, you smug bastard.'
+      : 'Peak hour ' + t + '. Office hours. How fucking boring.';
+    var max = 0;
+    stats.heatmap.forEach(function (r) { r.forEach(function (v) { if (v > max) max = v; }); });
+    var heat = el('div', 'heat');
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (day, d) {
+      var row = el('div', 'hrow'), cells = el('div', 'cells');
+      stats.heatmap[d].forEach(function (v) { cells.appendChild(el('i', 'h' + (max ? Math.min(4, Math.floor(v / max * 4.6)) : 0))); });
+      row.append(el('div', 'hday', day), cells);
+      heat.appendChild(row);
+    });
+    var axis = el('div', 'axis');
+    ['12a', '6a', '12p', '6p', '11p'].forEach(function (l) { axis.appendChild(el('span', null, l)); });
+    heat.appendChild(axis);
+    var s = slideShell('peakHour');
+    addShapes(s, 2);
+    s.append(el('div', 'kicker', 'Peak hour'), el('div', 'hero', t), heat, el('div', 'quip', quip));
+    return s;
+  }
+
+  // ==== slide: longest ====
+  function fmtDur(min) { return min < 60 ? Math.round(min) + 'm' : Math.floor(min / 60) + 'h ' + Math.round(min % 60) + 'm'; }
+  function slideLongest(stats) {
+    var m = stats.longestSession.minutes, d = fmtDur(m), st = stats.longestStreakDays;
+    var quip = m < 60 ? d + '. Your longest session was a coffee break. Commit to something, you coward.'
+      : m < 360 ? d + '. A long film’s worth of arguing with a robot.'
+      : d + '. That’s not a session, that’s a fucking shift.';
+    var s = slideShell('longest');
+    addShapes(s, 2);
+    s.appendChild(layoutCounters({ kicker: 'Longest run',
+      counters: [{ label: 'session', value: d }, { label: 'streak', value: st + (st === 1 ? ' day' : ' days') }],
+      footer: 'Longest session was on ' + fmtDay(stats.longestSession.date) + '.', quip: quip }));
+    return s;
+  }
+
+  // ==== slide: busiestDay ====
+  function slideBusiestDay(stats) {
+    var p = stats.busiestDay.prompts, day = fmtDay(stats.busiestDay.date);
+    var quip = p < 50 ? day + '. Your best day was that feeble. Pathetic, but consistent.'
+      : p < 200 ? day + '. Whatever broke that day, we hope it was worth it.'
+      : day + '. Someone fucked up production, didn’t they.';
+    var s = slideShell('busiestDay');
+    addShapes(s, 2);
+    s.appendChild(layoutHero({ kicker: 'Busiest day', number: day, label: big(p) + ' prompts in one day.',
+      tag: stats.promptsPerDay > 0 ? (Math.round(p / stats.promptsPerDay * 10) / 10) + 'x normal.' : null, quip: quip }));
+    return s;
+  }
+
+  // ==== slide: tools ====
+  function slideTools(stats) {
+    var t = stats.tools;
+    if (!t.length) return null;
+    var top = t[0], pct = Math.round(top.share * 100);
+    var quip = pct >= 50 ? top.name + ', ' + pct + '%. Over half of everything Claude did. One trick, no shame, you fucking one-note.'
+      : top.name === 'Bash' ? 'Bash, ' + pct + '%. You didn’t hire an AI pair programmer, you hired a very expensive terminal.'
+      : top.name + ', ' + pct + '%. Not even Bash. You’re the weird one, and we’re all fucking noticing.';
+    var s = slideShell('tools');
+    addShapes(s, 2);
+    s.appendChild(layoutBars({ kicker: 'Top tools', headline: top.name + '\n' + pct + '%',
+      rows: t.map(function (x, i) { return { label: '#' + (i + 1) + '  ' + x.name, text: pctLabel(x), value: x.share }; }),
+      quip: quip }));
+    return s;
+  }
+
+  // ==== slide: code ====
+  function slideCode(stats) {
+    var a = stats.lines.added, r = stats.lines.removed, net = a - r;
+    var fmt = function (n) { return n >= 100000 ? fmtCompact(n) : fmtInt(n); };
+    var sign = net < 0 ? '-' : '+';
+    var quip = net < 0 ? 'You deleted ' + fmtInt(-net) + ' more lines than you wrote. Finally, someone with fucking taste.'
+      : a > 0 && net / a < 0.3 ? '+' + fmtInt(a) + ' / -' + fmtInt(r) + '. Net positive. Barely. Mostly you and Claude rewriting each other’s shit.'
+      : 'Net ' + sign + fmtInt(Math.abs(net)) + ' lines. Somebody has to review that, and we both know it won’t be you.';
+    var s = slideShell('code');
+    addShapes(s, 2);
+    s.appendChild(layoutCounters({ kicker: 'Lines of code',
+      counters: [{ label: 'added', value: '+' + fmt(a) }, { label: 'removed', value: '\u2212' + fmt(r) }],
+      footer: stats.prs > 0 ? fmtInt(stats.prs) + (stats.prs === 1 ? ' pull request.' : ' pull requests.') : null, quip: quip }));
+    return s;
+  }
+
+  // ==== slide: languages ====
+  function slideLanguages(stats) {
+    var l = stats.languages, p = stats.projects;
+    if (!l.length && !p.length) return null;
+    var top = l.length ? l[0].name : '';
+    var quip = top === 'TypeScript' ? 'Mostly TypeScript. We’re sorry, you masochistic fuck.'
+      : top === 'Python' ? 'Mostly Python. Whitespace-sensitive and proud of it, you smug bastard.'
+      : top ? 'Mostly ' + top + '. Bold choice. Fucking weird, but bold.'
+      : 'No languages worth naming. Impressive, in a deeply shit way.';
+    var list = el('div', 'plist');
+    list.appendChild(el('div', 'foot', 'Top projects. Tap a name to reveal it.'));
+    p.slice(0, 5).forEach(function (x) {
+      // Tap-to-reveal: data-reveal makes the player ignore the tap (INTERACTIVE), this handler un-blurs the name.
+      var row = el('div', 'proj');
+      row.setAttribute('data-reveal', '');
+      row.tabIndex = 0;
+      row.append(el('span', null, x.name), el('span', null, fmtCompact(x.prompts)));
+      var toggle = function () { row.classList.toggle('revealed'); };
+      row.addEventListener('click', toggle);
+      row.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      list.appendChild(row);
+    });
+    var s = slideShell('languages');
+    addShapes(s, 2);
+    s.appendChild(layoutBars({ kicker: 'Top languages',
+      rows: l.map(function (x) { return { label: x.name, text: pctLabel(x), value: x.share }; }),
+      extra: p.length ? list : null, quip: quip }));
+    return s;
+  }
+
+  // ==== slide: models ====
+  function slideModels(stats) {
+    var m = stats.models;
+    if (!m.length) return null;
+    var top = m[0], pct = Math.round(top.share * 100);
+    var quip = top.name === 'Haiku' ? pct + '% Haiku. Cheap, fast and occasionally wrong. Like your last ex.'
+      : pct >= 80 ? pct + '% ' + top.name + '. Money is a social construct, you reckless bastard.'
+      : pct >= 50 ? pct + '% ' + top.name + '. Mostly the good stuff. Your wallet is fucking weeping.'
+      : 'No model above ' + pct + '%. Indecisive prick. Pick one and commit.';
+    var s = slideShell('models');
+    addShapes(s, 2);
+    s.appendChild(layoutBars({ kicker: 'Model split', headline: top.name + '\n' + pct + '%',
+      rows: m.map(function (x) { return { label: x.name, text: pctLabel(x), value: x.share }; }),
+      quip: quip }));
+    return s;
+  }
+
+  // ==== slide: tokens ====
+  function slideTokens(stats) {
+    var t = stats.tokens, c = stats.apiCost, rate = Math.round(t.cacheHitRate * 100);
+    var quip = t.cacheRead < 1e9 ? fmtCompact(t.cacheRead) + ' tokens read from cache. Claude has barely met your codebase, and it’s still not impressed.'
+      : t.cacheRead < 1e11 ? 'Claude has read your codebase more times than you have. Including the first time, you lazy shit.'
+      : fmtCompact(t.cacheRead) + ' tokens. That’s not context, that’s a fucking restraining order.';
+    var ring = el('div', 'ring');
+    ring.style.setProperty('--p', rate);
+    ring.appendChild(el('span', null, rate + '%'));
+    var cost = el('div');
+    cost.append(el('div', 'usd', '$' + (c.usd >= 100000 ? fmtCompact(c.usd) : fmtInt(c.usd))),
+      el('small', null, 'at API list prices'), el('small', null, 'as of ' + c.asOf), el('small', null, 'cache hit rate ' + rate + '%'));
+    if (c.unpricedModels > 0) cost.appendChild(el('small', null, c.unpricedModels + (c.unpricedModels === 1 ? ' model' : ' models') + ' not priced, so the real figure is higher.'));
+    var bill = el('div', 'bill');
+    bill.append(ring, cost);
+    var s = slideShell('tokens');
+    addShapes(s, 2);
+    s.append(el('div', 'kicker', 'Tokens'), el('div', 'hero', fmtCompact(t.cacheRead)), el('div', 'label', 'cache-read tokens'), el('div', 'total', fmtCompact(t.input + t.output + t.cacheRead + t.cacheWrite) + ' tokens in total'), bill, el('div', 'quip', quip));
+    return s;
+  }
+
+  // ==== slide: swears ====
+  var WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  function slideSwears(stats) {
+    var w = stats.words, by = w.swearsByWeekday;
+    var names = Object.keys(w.swears).sort(function (a, b) { return w.swears[b] - w.swears[a]; });
+    var top = names[0] || 'swears', n = names.length ? w.swears[top] : 0;
+    var total = names.reduce(function (t, k) { return t + w.swears[k]; }, 0);
+    var peak = by.indexOf(Math.max.apply(null, by)), day = WEEKDAYS[peak];
+    var quip = total === 0 ? 'Not one swear. Either you’re a saint or you’re lying, and we’ve read the transcripts, you fucking liar.'
+      : total > w.please ? fmtInt(total) + ' swears against ' + fmtInt(w.please) + ' pleases. Manners left the chat, and good fucking riddance.'
+      : 'Polite until ' + day + ', then feral. Every week. Get a grip, you shit.';
+    var max = Math.max.apply(null, by.concat([1]));
+    var wk = el('div', 'wk');
+    ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach(function (l, i) {
+      var col = el('div'), bar = el('i');
+      bar.style.height = (by[i] / max * 85) + '%';
+      col.append(bar, el('span', null, l));
+      wk.appendChild(col);
+    });
+    var s = slideShell('swears');
+    addShapes(s, 2);
+    s.appendChild(layoutCounters({ kicker: 'Manners',
+      counters: [{ label: 'please', value: big(w.please) }, { label: top, value: big(n) }],
+      extra: wk, footer: 'thanks: ' + fmtInt(w.thanks) + '. Swears by weekday above.', quip: quip }));
+    return s;
+  }
+
+  // ==== slide: interrupts ====
+  function slideInterrupts(stats) {
+    var w = stats.words, i = stats.interrupts;
+    var quip = i < 10 ? fmtInt(i) + ' interruptions. Patient, or just not paying attention, you passive bastard.'
+      : i < 100 ? 'You interrupted Claude ' + fmtInt(i) + ' times. Let the poor thing finish a fucking sentence.'
+      : 'You interrupted Claude ' + fmtInt(i) + ' times. It has a therapist now, and you’re the whole fucking agenda.';
+    var s = slideShell('interrupts');
+    addShapes(s, 2);
+    s.appendChild(layoutCounters({ kicker: 'Backseat driver',
+      counters: [{ label: 'Interrupts', value: big(i) }, { label: 'Rejections', value: big(stats.rejections) },
+        { label: '“no”', value: big(w.no) }, { label: '“why”', value: big(w.why) }],
+      footer: 'Longest prompt: ' + fmtInt(stats.longestPromptChars) + ' characters in one go.', quip: quip }));
+    return s;
+  }
+
+  // ==== slide: archetype ====
+  function slideArchetype(stats) {
+    var a = stats.archetype, s = slideShell('archetype');
+    addShapes(s, 2);
+    if (a.title.length > 24 || (stats.roast || '').length > 200) s.classList.add('tall'); // dim the shapes so long text stays legible
+    s.append(el('div', 'kicker', 'You are'), el('div', a.title.length > 24 ? 'title long' : 'title', a.title), el('div', 'cardline', a.cardLine));
+    if (stats.roast) {
+      var r = el('div', 'roast');
+      r.appendChild(el('div', 'kicker', 'The roast'));
+      stats.roast.split('\n').forEach(function (line) { if (line) r.appendChild(el('div', null, line)); });
+      s.appendChild(r);
+    }
+    return s;
+  }
+
+  // ==== slide: comeBackLater ====
+  function slideComeBackLater(stats) {
+    var s = slideShell('comeBackLater');
+    addShapes(s, 2);
+    s.append(el('div', 'hero', '3 sessions?'), el('div', 'label', 'That’s not a wrap, that’s a napkin.'), el('div', 'quip', 'Go build something and come back.'));
+    return s;
+  }
+
+  // ==== slide: shareCard ====
+  function slideShareCard(stats) {
+    var s = slideShell('shareCard');
+    addShapes(s, 2);
+    var preview = drawCard(stats.card, 1080, 1920); // the same canvas the 9:16 download saves, scaled by CSS
+    function download(w, h, file) {
+      var c = w === 1080 && h === 1920 ? preview : drawCard(stats.card, w, h);
+      c.toBlob(function (blob) {
+        if (!blob) return;
+        var url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = file;
+        a.click(); // a detached link: the click never reaches the player
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }, 'image/png');
+    }
+    var b916 = el('button', null, 'Download 9:16'), b11 = el('button', 'alt', 'Download 1:1');
+    b916.type = b11.type = 'button';
+    b916.addEventListener('click', function () { download(1080, 1920, 'cc-unwrapped-9x16.png'); });
+    b11.addEventListener('click', function () { download(1080, 1080, 'cc-unwrapped-1x1.png'); });
+    var btns = el('div', 'btns');
+    btns.append(b916, b11);
+    s.append(el('div', 'wrap', 'THAT’S A WRAP.'), preview, btns, el('div', 'note', 'PNG saved on your machine. Nothing is uploaded.'));
+    return s;
+  }
+
+  // ==== end of slides ====
+
+  // ==== card renderer: draws the Share Card on a <canvas> from stats.card alone ====
+  // drawCard(card, w, h) is the only reader of the card object. It never sees stats, so no Roast, project name or Prompt text can reach the image.
+  var CARD_FONT = '"Arial Black", "Helvetica Neue", Arial, system-ui, -apple-system, "Segoe UI", sans-serif';
+  var CARD_LAYOUT = {
+    tall:   { grad: [165, .5], padX: 80, padT: 110, padB: 90, gap: 44, pill: 40, pillX: 26, pillY: 14, archTop: 90, arch: 124, gridTop: 40,
+              cols: 2, tGap: 24, tX: 36, tY: 34, tR: 36, tVal: 92, tLines: 56, tLbl: 30, line: 58, cmd: 44, aff: 28 },
+    square: { grad: [150, .55], padX: 72, padT: 64, padB: 56, gap: 26, pill: 30, pillX: 22, pillY: 10, archTop: 22, arch: 104, gridTop: 10,
+              cols: 3, tGap: 16, tX: 24, tY: 22, tR: 28, tVal: 62, tLines: 36, tLbl: 24, line: 44, cmd: 34, aff: 24 }
+  };
+  function cardFont(c, weight, px, track) { c.font = weight + ' ' + Math.round(px) + 'px ' + CARD_FONT; c.letterSpacing = (track * px).toFixed(1) + 'px'; }
+  function cardHour(h) { return (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? 'am' : 'pm'); }
+  // The largest size <= px at which text fits maxW on one line (floor 12px); leaves the font set at that size.
+  function cardFit(c, weight, px, track, text, maxW) {
+    cardFont(c, weight, px, track);
+    while (px > 12 && c.measureText(text).width > maxW) { px -= 2; cardFont(c, weight, px, track); }
+    return px;
+  }
+  // Greedy word wrap at the current font; a single word wider than maxW is hard-broken.
+  function cardWrap(c, text, maxW) {
+    var lines = [], cur = '';
+    String(text).split(/\s+/).forEach(function (word) {
+      if (!word) return;
+      var t = cur ? cur + ' ' + word : word;
+      if (cur && c.measureText(t).width > maxW) { lines.push(cur); cur = word; } else cur = t;
+      while (cur.length > 1 && c.measureText(cur).width > maxW) {
+        var k = cur.length - 1;
+        while (k > 1 && c.measureText(cur.slice(0, k)).width > maxW) k--;
+        lines.push(cur.slice(0, k)); cur = cur.slice(k);
+      }
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  // CSS-angle linear-gradient: 0deg points up, 90deg right; the line spans the box's projection.
+  function cardGradient(c, w, h, deg, mid) {
+    var a = deg * Math.PI / 180, sx = Math.sin(a), sy = -Math.cos(a), len = Math.abs(w * sx) + Math.abs(h * sy);
+    var g = c.createLinearGradient(w / 2 - sx * len / 2, h / 2 - sy * len / 2, w / 2 + sx * len / 2, h / 2 + sy * len / 2);
+    g.addColorStop(0, '#FF2E93'); g.addColorStop(mid, '#7A1BFF'); g.addColorStop(1, '#1B0A5C');
+    return g;
+  }
+  function drawCard(card, w, h) {
+    var canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    var c = canvas.getContext('2d'), tall = h > w, L = CARD_LAYOUT[tall ? 'tall' : 'square'];
+    var iw = w - 2 * L.padX;
+    c.textBaseline = 'middle';
+    c.fillStyle = cardGradient(c, w, h, L.grad[0], L.grad[1]);
+    c.fillRect(0, 0, w, h);
+
+    // abstract shapes (artboard geometry; CSS borders there add to the box size)
+    var bs = tall ? 440 : 300; // bottom edge stays above the Archetype (y ~324 tall, ~180 square)
+    c.fillStyle = '#C6FF3D'; c.beginPath();
+    c.roundRect(w + (tall ? 160 : 90) - bs, tall ? -170 : -130, bs, bs,
+      [[.58, .45], [.42, .56], [.61, .44], [.39, .55]].map(function (r) { return { x: r[0] * bs, y: r[1] * bs }; }));
+    c.fill();
+    c.strokeStyle = '#00E5FF'; c.lineWidth = tall ? 52 : 36; c.beginPath();
+    if (tall) c.arc(110, 1030, 180, 0, 7); else c.arc(40, 640, 120, 0, 7); // square: stays above the Card Line
+    c.stroke();
+    if (tall) {
+      c.save(); c.translate(870, 1350); c.rotate(18 * Math.PI / 180); c.globalAlpha = .9; c.fillStyle = '#FFE14D';
+      c.beginPath(); c.roundRect(-150, -150, 300, 300, 70); c.fill(); c.restore();
+    }
+
+    // kicker pill
+    var kick = 'CLAUDE CODE UNWRAPPED ' + card.year, y = L.padT;
+    var ps = cardFit(c, 800, L.pill, .14, kick, iw - 2 * L.pillX), pw = c.measureText(kick).width + 2 * L.pillX, ph = ps * 1.15 + 2 * L.pillY;
+    c.fillStyle = '#12001F'; c.beginPath(); c.roundRect(L.padX, y, pw, ph, ph / 2); c.fill();
+    c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(kick, L.padX + L.pillX, y + ph / 2);
+    var pillBottom = y + ph;
+
+    // footer: command left, disclaimer right, bottom-anchored
+    var cmdPx = L.cmd, affPx = L.aff, cmd = 'npx cc-unwrapped', aff = 'not affiliated with Anthropic';
+    cardFont(c, 900, cmdPx, 0);
+    var cmdW = c.measureText(cmd).width;
+    cardFit(c, 700, affPx, 0, aff, iw - cmdW - 24); affPx = parseInt(c.font.match(/(\d+)px/)[1], 10);
+    var footTop = h - L.padB - Math.max(cmdPx, affPx) * 1.15, footMid = h - L.padB - Math.max(cmdPx, affPx) * 1.15 / 2;
+    c.fillStyle = '#C6FF3D'; cardFont(c, 900, cmdPx, 0); c.fillText(cmd, L.padX, footMid);
+    c.fillStyle = '#fff'; cardFont(c, 700, affPx, 0); c.textAlign = 'right'; c.fillText(aff, w - L.padX, footMid); c.textAlign = 'left';
+
+    // Card Line, bottom-anchored above the footer; shrinks past 3 lines
+    var linePx = L.line, lineLines;
+    for (;;) {
+      cardFont(c, 800, linePx, 0); lineLines = cardWrap(c, card.cardLine, iw);
+      if (lineLines.length <= 3 || linePx <= 28) break;
+      linePx -= 4;
+    }
+    var lineH = lineLines.length * linePx * 1.1, lineTop = footTop - L.gap - lineH;
+    c.fillStyle = '#fff'; cardFont(c, 800, linePx, 0);
+    lineLines.forEach(function (t, n) { c.fillText(t, L.padX, lineTop + (n + .5) * linePx * 1.1); });
+
+    // six stat tiles
+    var tiles = [
+      [fmtInt(card.prompts), 'prompts', '#C6FF3D'],
+      [fmtInt(card.activeHours) + 'h', 'with Claude', '#C6FF3D'],
+      [cardHour(card.peakHour), 'peak hour', '#FFE14D'],
+      [card.topTool, 'top tool', '#FFE14D'],
+      [card.topModel, 'top model', '#00E5FF'],
+      [null, 'lines', '#00E5FF']
+    ];
+    var cols = L.cols, rows = 6 / cols, tw = (iw - (cols - 1) * L.tGap) / cols, th = 2 * L.tY + L.tVal + 6 + L.tLbl * 1.15;
+    var gridH = rows * th + (rows - 1) * L.tGap;
+
+    // Archetype: uppercase, last line in lime, shrunk until it fits between the pill and the tiles
+    var archTop = pillBottom + L.gap + L.archTop;
+    var archMax = lineTop - L.gap - gridH - L.gridTop - L.gap - archTop;
+    var archPx = L.arch, archLines;
+    for (;;) {
+      cardFont(c, 900, archPx, -.04); archLines = cardWrap(c, String(card.archetype).toUpperCase(), iw);
+      if (archLines.length * archPx * .92 <= archMax || archPx <= 32) break;
+      archPx -= 4;
+    }
+    archLines.forEach(function (t, n) {
+      c.fillStyle = n === archLines.length - 1 ? '#C6FF3D' : '#fff';
+      c.fillText(t, L.padX, archTop + (n + .5) * archPx * .92);
+    });
+    var gridY = archTop + archLines.length * archPx * .92 + L.gap + L.gridTop;
+
+    tiles.forEach(function (t, n) {
+      var tx = L.padX + (n % cols) * (tw + L.tGap), ty = gridY + Math.floor(n / cols) * (th + L.tGap), mid = ty + L.tY + L.tVal / 2;
+      c.fillStyle = 'rgba(18, 0, 31, .88)'; c.beginPath(); c.roundRect(tx, ty, tw, th, L.tR); c.fill();
+      c.textAlign = 'left';
+      if (t[0] === null) { // lines +/-: "+48k" cyan, "-31k" pink, on one line
+        var plus = '+' + fmtCompact(card.linesAdded), minus = '\u2212' + fmtCompact(card.linesRemoved), px = L.tLines;
+        cardFont(c, 900, px, -.03);
+        while (px > 12 && c.measureText(plus + ' ' + minus).width > tw - 2 * L.tX) { px -= 2; cardFont(c, 900, px, -.03); }
+        c.fillStyle = t[2]; c.fillText(plus, tx + L.tX, mid);
+        c.fillStyle = '#FF7AB6'; c.fillText(minus, tx + L.tX + c.measureText(plus + ' ').width, mid);
+      } else {
+        cardFit(c, 900, L.tVal, -.03, String(t[0]), tw - 2 * L.tX);
+        c.fillStyle = t[2]; c.fillText(String(t[0]), tx + L.tX, mid);
+      }
+      c.fillStyle = '#fff'; cardFont(c, 700, L.tLbl, 0);
+      c.fillText(t[1], tx + L.tX, ty + L.tY + L.tVal + 6 + L.tLbl * 1.15 / 2);
+    });
+    return canvas;
+  }
+
+  // ==== registry: the 15 Slides in spec order plus come-back-later ====
+  // build: stats -> DOM node, or null for an empty slot (skipped). shows: stats -> boolean.
+  // comeBackLater: true when the slot still shows for a Wrap with fewer than 3 Sessions.
+  function always() { return true; }
+  function onlyComeBackLater(stats) { return stats.comeBackLater === true; }
+  var SLIDES = [
+    { name: 'cover',         build: slideCover,         shows: always, comeBackLater: false },
+    { name: 'prompts',       build: slidePrompts,       shows: always, comeBackLater: false },
+    { name: 'activeHours',   build: slideActiveHours,   shows: always, comeBackLater: false },
+    { name: 'peakHour',      build: slidePeakHour,      shows: always, comeBackLater: false },
+    { name: 'longest',       build: slideLongest,       shows: always, comeBackLater: false },
+    { name: 'busiestDay',    build: slideBusiestDay,    shows: always, comeBackLater: false },
+    { name: 'tools',         build: slideTools,         shows: always, comeBackLater: false },
+    { name: 'code',          build: slideCode,          shows: always, comeBackLater: false },
+    { name: 'languages',     build: slideLanguages,     shows: always, comeBackLater: false },
+    { name: 'models',        build: slideModels,        shows: always, comeBackLater: false },
+    { name: 'tokens',        build: slideTokens,        shows: always, comeBackLater: false },
+    { name: 'swears',        build: slideSwears,        shows: always, comeBackLater: false },
+    { name: 'interrupts',    build: slideInterrupts,    shows: always, comeBackLater: false },
+    { name: 'archetype',     build: slideArchetype,     shows: always, comeBackLater: false },
+    { name: 'comeBackLater', build: slideComeBackLater, shows: onlyComeBackLater, comeBackLater: true },
+    { name: 'shareCard',     build: slideShareCard,     shows: always, comeBackLater: true }
+  ];
+
+  // ==== player ====
+  var cl = stats.comeBackLater === true;
+  var slides = [];
+  SLIDES.forEach(function (slot) {
+    if (cl && !slot.comeBackLater) return;
+    if (!slot.shows(stats)) return;
+    var node = slot.build(stats);
+    if (node) slides.push({ name: slot.name, node: node });
+  });
+
+  var col = document.getElementById('col');
+  var bar = document.getElementById('bar');
+  var backdrop = document.getElementById('backdrop');
+  slides.forEach(function () { bar.appendChild(document.createElement('i')); });
+  var cur = -1;
+
+  function show(i) {
+    if (!slides.length) return;
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    if (i === cur) return;
+    cur = i;
+    var s = slides[i];
+    if (col.lastChild !== bar) col.removeChild(col.lastChild);
+    col.appendChild(s.node);
+    backdrop.className = 's-' + s.name;
+    col.style.setProperty('--ink', getComputedStyle(s.node).getPropertyValue('--ink'));
+    for (var k = 0; k < bar.children.length; k++) bar.children[k].className = k <= i ? 'on' : '';
+    try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) { /* file: pages may refuse */ }
+  }
+  function fromHash() {
+    var n = parseInt(location.hash.slice(1), 10);
+    show(isNaN(n) ? 0 : n - 1);
+  }
+
+  // A tap on a button or a tap-to-reveal element (data-reveal) acts on that element and never navigates.
+  var INTERACTIVE = 'button, a, [data-reveal]';
+  col.addEventListener('click', function (e) {
+    if (e.target.closest(INTERACTIVE)) return;
+    var r = col.getBoundingClientRect();
+    show(e.clientX < r.left + r.width / 2 ? cur - 1 : cur + 1);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight') show(cur + 1);
+    else if (e.key === 'ArrowLeft') show(cur - 1);
+    else if (e.key === ' ' && !(e.target.closest && e.target.closest(INTERACTIVE))) { e.preventDefault(); show(cur + 1); }
+  });
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+</script>
+</body>
+</html>

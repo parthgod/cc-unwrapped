@@ -1,0 +1,4 @@
+{"type":"user","uuid":"u-ws","timestamp":"2026-11-04T06:00:00.000Z","sessionId":"sess-1","cwd":"/home/synth/app","message":{"role":"user","content":"   fix the bug"}}
+{"type":"user","uuid":"u-slash1","timestamp":"2026-11-04T06:02:00.000Z","sessionId":"sess-1","message":{"role":"user","content":"<command-name>/clear</command-name>\n<command-args></command-args>"}}
+{"type":"user","uuid":"u-int","timestamp":"2026-11-04T06:04:00.000Z","sessionId":"sess-1","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}
+{"type":"user","uuid":"u-resumed","timestamp":"2026-11-05T06:00:00.000Z","sessionId":"sess-2","cwd":"/home/synth/app","message":{"role":"user","content":"resume and continue"}}

@@ -1,0 +1,3 @@
+{"type": "user", "uuid": "b1", "timestamp": "2026-11-04T18:00:00.000Z", "sessionId": "sess-b", "cwd": "/home/synth/app", "message": {"role": "user", "content": "late"}}
+{"type": "assistant", "uuid": "b2", "timestamp": "2026-11-04T18:20:00.000Z", "sessionId": "sess-b", "message": {"id": "m_b2", "role": "assistant", "model": "claude-opus-4-5", "content": [{"type": "text", "text": "ok"}]}}
+{"type": "user", "uuid": "b3", "timestamp": "2026-11-04T18:40:00.000Z", "sessionId": "sess-b", "cwd": "/home/synth/app", "message": {"role": "user", "content": "past midnight"}}

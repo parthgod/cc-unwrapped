@@ -43,7 +43,7 @@ A hand-written template line attached to a **Slide**, chosen by the stat's value
 _Avoid_: caption, joke, copy
 
 **Share Card**:
-The summary image (9:16 or 1:1) the person downloads and posts; it carries only the **Archetype**, the **Card Line** and aggregate numbers.
+The summary image (9:16 or 1:1) the person downloads and posts; it carries only the **Archetype**, the **Card Line**, aggregate numbers, a built-in tool name and a model family.
 _Avoid_: summary card, poster, image
 
 **Archetype**:

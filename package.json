@@ -1,0 +1,12 @@
+{
+  "name": "cc-unwrapped",
+  "version": "0.1.0",
+  "description": "A local, Wrapped-style recap of your Claude Code history, built from the transcripts on your machine.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "cc-unwrapped": "bin/cc-unwrapped.js" },
+  "files": ["bin/cc-unwrapped.js", "bin/template.html", "LICENSE"],
+  "engines": { "node": ">=18.11" },
+  "scripts": { "test": "node --test" },
+  "repository": { "type": "git", "url": "git+https://github.com/parthgod/cc-unwrapped.git" }
+}

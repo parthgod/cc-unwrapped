@@ -1,0 +1,2 @@
+{"type":"user","uuid":"w3-u1","timestamp":"2026-11-06T06:00:00.000Z","sessionId":"sess-w3","cwd":"/home/synth/lib","message":{"role":"user","content":"first"}}
+{"type":"user","uuid":"w3-u2","timestamp":"2026-11-06T06:01:00.000Z","sessionId":"sess-w3","cwd":"/home/synth/lib","message":{"role":"user","content":"second"}}
