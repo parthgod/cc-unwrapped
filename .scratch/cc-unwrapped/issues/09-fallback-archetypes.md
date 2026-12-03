@@ -4,7 +4,7 @@
 
 **Blocked by:** 05, 06, 08 (the rules read peak hour, tool shares, please and Interrupt rates).
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § Pipeline stage 5; § Stats shape field `archetype`.
 
@@ -14,3 +14,7 @@
 - [ ] Card Lines are built from aggregate numbers only: no Prompt text, no project names.
 - [ ] `--no-roast` sets `archetype` from these rules with `source: 'fallback'` and `roast: null`.
 - [ ] Tests (one per behaviour): the fixture lands on its expected Archetype; a fixture variant with no rule-specific traits lands on the catch-all.
+
+## Resolution
+
+8 ordered fallback Archetype rules (`FALLBACK_RULES`, `fallbackArchetype`) set `archetype` (source fallback) and `roast: null` after aggregation; tests in `test/archetype.test.js`.
