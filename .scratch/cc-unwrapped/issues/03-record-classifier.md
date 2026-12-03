@@ -4,7 +4,7 @@
 
 **Blocked by:** 01.
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § Pipeline, stage 2 bullets "De-duplication is global", "Session", "Prompt", "Interrupt", "Rejection"; § UI "States" row Under 3 Sessions.
 
@@ -19,3 +19,7 @@
 - [ ] The aggregator gets one stub per stat group (time, work, models, words), each its own top-level function separated from its neighbours by unchanged comment lines, already called from the aggregation pass, so tickets 05-08 each fill only their own function body and their worktree merges never conflict.
 - [ ] The `core` fixture (its own projects directory) gains: task notifications, a slash command starting `<command-name>` and one starting `<command-message>`, an Interrupt, a Rejection, a compaction summary, an `isMeta` record, a tool-result-only user record, an image-only user record, a Prompt with leading whitespace, a resumed Session file repeating earlier records, an unknown record type, and a `user` record with a drifted shape (for example a non-string where a string is expected). A second fixture has 2 Sessions.
 - [ ] Tests (one per behaviour): Prompt and Session counts match hand-computed values (compaction summary, tool-result-only, image-only and duplicates excluded); both slash-command forms; Interrupts and Rejections; the drifted record is skipped and counted while the unknown type is ignored; the 2-Session fixture sets `comeBackLater`.
+
+## Resolution
+
+Classifier, global de-duplication, Prompt/Session/slash/Interrupt/Rejection counts and four wired stat-group stubs (statTime, statWork, statModels, statWords) added in 0aabe48.
