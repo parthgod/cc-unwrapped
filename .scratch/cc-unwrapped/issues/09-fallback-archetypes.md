@@ -1,8 +1,8 @@
-# 08: Fallback Archetypes
+# 09: Fallback Archetypes
 
 **What to build:** Every Wrap has an Archetype and Card Line even with no model: about 8 spicy rule-based Archetypes picked by ordered thresholds over the stats.
 
-**Blocked by:** 04, 05, 07 (the rules read peak hour, tool shares, please and Interrupt rates).
+**Blocked by:** 05, 06, 08 (the rules read peak hour, tool shares, please and Interrupt rates).
 
 **Status:** ready-for-agent
 

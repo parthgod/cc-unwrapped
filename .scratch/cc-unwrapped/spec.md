@@ -65,17 +65,17 @@ A zero-dependency Node CLI, `npx cc-unwrapped`. It streams every Transcript on t
 
 ### Packaging
 
-- One ESM Node file is the CLI and the whole node side (Node >= 18, zero runtime dependencies), exposed as the `cc-unwrapped` bin. The browser side (slide player, card renderer, CSS) is an HTML template inlined into the page. Package name `cc-unwrapped` (free on npm as of 3-Dec-2026), MIT, repo `github.com/parthgod/cc-unwrapped`.
+- One ESM Node file is the CLI and the whole node side (Node >= 18.3, zero runtime dependencies), exposed as the `cc-unwrapped` bin. The browser side (slide player, card renderer, CSS) is an HTML template inlined into the page. Package name `cc-unwrapped` (free on npm as of 3-Dec-2026), MIT, repo `github.com/parthgod/cc-unwrapped`.
 - Flags: `--out <path>` (default `./cc-unwrapped.html`), `--no-open`, `--no-roast`, `--dir <path>` (projects directory override; the test seam uses it, and it helps users with a custom location). Opening uses the platform opener (`open`, `xdg-open`, `start`).
 - `CC_UNWRAPPED_CLAUDE` names the executable to run in place of `claude`. Tests point it at a fake.
 
 ### Pipeline (logical stages inside the one file)
 
-1. **Transcript reader**: find every `*.jsonl` under the projects directory. A file directly in a project folder is a Session Transcript; a file under `<session>/subagents/` is a **Subagent run**. Stream line by line (no whole-file reads); 4.8 GB on Parth's machine must finish in under 60 s ([to verify] by timing). Malformed lines and unknown record types are skipped and counted.
+1. **Transcript reader**: find every `*.jsonl` under the projects directory. A file directly in a project folder is a Session Transcript; a file under `<session>/subagents/` is a **Subagent run**. Stream line by line (no whole-file reads); 4.8 GB on Parth's machine must finish in under 60 s (an audit's plain parse took 18.9 s). Only `user`, `assistant` and `pr-link` records are read; all other record types are ignored. Malformed lines, and read records whose shape fails to parse (each record is handled inside its own try/catch, since shapes drift even within a type), are skipped and counted.
 2. **Aggregator**: one pass builds the stats object below. Definitions:
-   - **De-duplication is global.** Resumed and forked Sessions copy earlier records into new files: on Parth's machine, 23,050 of 273,434 record `uuid`s and 4,960 of 56,536 assistant `message.id`s appear in more than one file. Every record counts once by `uuid` across all files (first seen wins), and token usage counts once by `message.id` (see Tokens).
+   - **De-duplication is global.** Resumed and forked Sessions copy earlier records into new files: on Parth's machine, 23,050 of 273,434 record `uuid`s and 4,960 of 56,536 assistant `message.id`s appear in more than one file. Every record that has a `uuid` counts once by it across all files (first seen wins); records without a `uuid` (`pr-link` among them) are never de-duplicated this way, and token usage counts once by `message.id` (see Tokens).
    - **Session**: a Session Transcript holding at least one Prompt that was not a duplicate.
-   - **Prompt**: a `user` record on a Session (not a Subagent run), not `isMeta`, not `isCompactSummary` (127 compaction summaries on Parth's machine, most over 2,000 chars, would otherwise win longest Prompt), whose text (string content, or `text` blocks in list content) after trimming leading whitespace does not start with `<` (task notifications, command tags, bash-mode output, artifact relays) or `[` (interrupt markers, host notices). Slash commands count separately as `slashCommands` (records starting `<command-name>`).
+   - **Prompt**: a `user` record on a Session (not a Subagent run), not `isMeta`, not `isCompactSummary` (127 compaction summaries on Parth's machine, most over 2,000 chars, would otherwise win longest Prompt), whose text (string content, or `text` blocks in list content) is non-empty after trimming leading whitespace (tool-result-only and image-only records have none) and does not start with `<` (task notifications, command tags, bash-mode output, artifact relays) or `[` (interrupt markers, host notices). Slash commands count separately as `slashCommands`: user records whose text contains `<command-name>` (some start with `<command-message>` instead).
    - **Interrupt**: a user text starting `[Request interrupted by user`.
    - **Rejection**: a `tool_result` whose content starts `The user doesn't want to proceed with this tool use.`
    - **Tokens and models**: from `assistant` records, counted once per `message.id` across all files; the first record seen for an id supplies its `usage` (Claude Code repeats the same `usage` on every content-block record of one message). Model `<synthetic>` is excluded. Subagent runs count toward tokens, models, tools and lines.
@@ -88,13 +88,13 @@ A zero-dependency Node CLI, `npx cc-unwrapped`. It streams every Transcript on t
    - **Words**: case-insensitive whole-word counts over Prompt text for `please`, `thanks`/`thank you`, `no`, `why`, and a swear list (fuck and variants, shit, wtf, damn, crap, bullshit, ffs), plus total swears per local weekday. Words are shown unmasked, per Parth's tone call.
    - **API-price equivalent**: a bundled price table per model family (input, output, cache write, cache read per MTok), filled from Anthropic's pricing page at build time ([to verify] values) and shown as "at API list prices as of <date>". Models missing from the table are left out of the total, and the Slide says how many.
 3. **Snippet picker**: score each Prompt by swear hits, ALL-CAPS ratio, `!!!`, `???`, the words why, no, wtf, again, and short exasperated length. Take the top 20, each cut to 80 chars. Snippets never reach the Share Card or call 1.
-4. **Roaster**: two sequential `claude -p` runs, each with `--output-format json --tools "" --no-session-persistence --model sonnet --system-prompt <roast-writer instructions>`, the stats (and for call 2 the Snippets) as JSON on stdin, a temp directory as cwd, and a 60 s timeout. Measured on Parth's machine on 3-Dec-2026 (Claude Code 2.1.334): 4.4 s with these flags, `result` held clean JSON, and no new Transcript appeared. `--system-prompt` makes the model a comedy writer instead of a coding agent, and `--model sonnet` gives every user the same voice whatever their default model is. The person's `~/.claude/CLAUDE.md` still loads and can add a prefix to the reply, so the parser takes the text from the first `{` to the last `}` of `result`.
-   - **Call 1** gets the aggregate stats only (no Snippets, no project names) and returns `{archetype, cardLine}`.
-   - **Call 2** gets the aggregates plus the Snippets and returns `{roast}`.
+4. **Roaster**: two sequential `claude -p` runs, each with `--safe-mode --output-format json --tools "" --no-session-persistence --model sonnet --system-prompt <roast-writer instructions>`, the stats (and for call 2 the Snippets) as JSON on stdin, a temp directory as cwd, and a 60 s timeout. Measured on Parth's machine on 3-Dec-2026 (Claude Code 2.1.334): about 3-5 s per call, `result` held clean JSON, and no new Transcript appeared. Without `--safe-mode` the call loaded the person's `~/.claude/CLAUDE.md` (checked); with it, CLAUDE.md, hooks, skills, plugins and MCP servers stay off and OAuth still works. That keeps the person's memory and org names out of call 1. An older CLI that rejects `--safe-mode` exits non-zero, which falls back safely. `--system-prompt` makes the model a comedy writer instead of a coding agent, and `--model sonnet` gives every user the same voice. The parser still takes the text from the first `{` to the last `}` of `result`, in case a model wraps its JSON.
+   - **Call 1** gets the aggregate stats only, with `projects` removed and every `MCP: <server>` tool name replaced by `MCP`, and returns `{archetype, cardLine}`. Its output is also rejected (Fallback Archetype) when the Archetype or Card Line contains any project name (case-insensitive, names of 3+ chars).
+   - **Call 2** gets the same aggregates plus the Snippets and returns `{roast}`. Only `roast` is taken from call 2's reply; any other field in it is ignored.
    - Model output crosses a trust boundary. Parse the JSON inside the CLI's `result`, check types and lengths (Archetype at most 40 chars, Card Line at most 90 chars, Roast at most 4 lines and 400 chars), and treat any failure as "no output". If call 1 fails, use the Fallback Archetype; if call 2 fails, the Archetype Slide shows no Roast. The two calls fail independently.
    - The terminal prints the notice in story 9 before call 1.
 5. **Fallback Archetype rules**: about 8 Archetypes, each with a Card Line, picked by ordered thresholds. First match wins and the last rule always matches. Examples: peak hour 0-4 → THE 2AM REFACTORER; please per Prompt over 0.1 → THE DIPLOMAT; Interrupts per Session over 3 → THE BACKSEAT DRIVER; Bash share over 50% → THE SHELL GOBLIN. The implementer writes the full set in the spicy tone.
-6. **Page builder**: substitute the stats JSON into the template as `<script type="application/json">`, with every `<` written as the JSON escape `<`, and write the single HTML file. No external requests at view time.
+6. **Page builder**: substitute the stats JSON into the template as `<script type="application/json">`, with every `<` written as the JSON escape `\u003c` (backslash, u, 0, 0, 3, c), and write the single HTML file. No external requests at view time.
 
 ### Stats shape (the contract between node side, template and tests)
 
@@ -117,6 +117,10 @@ type Stats = {
   interrupts: number; rejections: number; longestPromptChars: number
   archetype: { title: string; cardLine: string; source: 'claude' | 'fallback' }
   roast: string | null
+  card: { year: number; archetype: string; cardLine: string; prompts: number
+          activeHours: number; peakHour: number; topTool: string     // top built-in tool, or '-'
+          topModel: 'Opus' | 'Sonnet' | 'Haiku' | 'Other'
+          linesAdded: number; linesRemoved: number }           // the only input to the card renderer
   comeBackLater: boolean                                      // sessions < 3
   skipped: { lines: number; records: number }
 }
@@ -125,7 +129,7 @@ type Stats = {
 ### Browser side
 
 - Slide player: one Slide visible at a time. Right-half tap, click, right arrow and space go forward; left-half tap and left arrow go back. A tap on an interactive element (a blurred project name, a Download button) acts on that element only and never navigates. No auto-advance. Opening the page with `#<n>` starts on Slide n (used for screenshots). The progress bar has one segment per Slide in this Wrap. Slides whose data is missing are left out: the Roast Slide body without a Roast, and the PR stat when the count is 0.
-- Card renderer: draws the Share Card on a `<canvas>` at 1080x1920 and 1080x1080 from `archetype`, `cardLine` and aggregate numbers only. Its "top tool" is the top built-in tool (MCP tools are skipped, since a server name can be internal), and downloads it via `toBlob` and an `a[download]` link (`cc-unwrapped-9x16.png`, `cc-unwrapped-1x1.png`). System font stack only, so it works offline.
+- Card renderer: draws the Share Card on a `<canvas>` at 1080x1920 and 1080x1080 from `stats.card` only. The node side builds `card` from listed fields: aggregate numbers, the top built-in tool name (MCP tools skipped, since a server name can be internal; '-' when the top 5 hold none), the top model's family, the Archetype and the Card Line. The renderer and downloads it via `toBlob` and an `a[download]` link (`cc-unwrapped-9x16.png`, `cc-unwrapped-1x1.png`). System font stack only, so it works offline.
 - Every transcript-derived or model-derived string (project names, Roast, longest-Prompt figure label) is set with `textContent`.
 
 ### Repo
@@ -154,7 +158,7 @@ Approved canvas: https://claude.ai/artifact/RcqUJhho2nmv862s5tYH4S (approved by 
 | 9 | Top languages; top projects blurred, tap to reveal | none | "Mostly TypeScript. We're sorry." |
 | 10 | Model split | none | "84% Opus. Money is a social construct." |
 | 11 | Tokens, cache hit rate, API-price equivalent | S11 | "Claude has read your codebase more times than you have." |
-| 12 | Please and thanks vs swears, with swears by weekday | S12 | "Polite on Monday, feral by Thursday." |
+| 12 | "please" vs the most-used swear (thanks as a small line beneath), with swears by weekday | S12 | "Polite on Monday, feral by Thursday." |
 | 13 | Interrupts, Rejections, "no" and "why" counts, longest Prompt | none | "You interrupted Claude 140 times. Let the poor thing finish a sentence." |
 | 14 | Archetype, Card Line, Roast | S14 | Model-written; with no Roast, the Archetype and Card Line alone |
 | 15 | Share Card preview + "Download 9:16" / "Download 1:1", with "PNG saved on your machine. Nothing is uploaded." | S15 | none |
@@ -164,15 +168,15 @@ Slides with no artboard reuse the nearest layout:
 - **S12 layout** (side-by-side big counters): 5 (longest Session vs streak), 8 (added vs removed, PR count beneath), 13 (a 2x2 of Interrupts, Rejections, "no", "why", with the longest Prompt as one line beneath).
 - **S7 layout** (ranked bars): 9 (languages as bars, top projects as a blurred list beneath), 10 (models).
 
-**Share Card** (artboards Card916, Card11): "CLAUDE CODE UNWRAPPED <year of range end>", the Archetype, then six stat rows (Prompts, hours with Claude, peak hour, top tool, top model, lines +/-), the Card Line, "npx cc-unwrapped", and "not affiliated with Anthropic". The 1:1 is the same content tightened.
+**Share Card** (artboards Card916, Card11): drawn from `stats.card` only. "CLAUDE CODE UNWRAPPED <year>", the Archetype, then six stat rows (Prompts, hours with Claude, peak hour, top built-in tool, top model family, lines +/-), the Card Line, "npx cc-unwrapped", and "not affiliated with Anthropic". The 1:1 is the same content tightened.
 
 **States**:
 
 | State | Trigger | What shows |
 |---|---|---|
-| Parsing | always, in the terminal | `Parsing 1,554 sessions... 812/1554` progress line, then a done line with time and skipped count |
+| Parsing | always, in the terminal | `Parsing 1,557 files... 812/1557` progress line, then a done line with time and skipped count |
 | No transcripts | projects directory missing or holding no `.jsonl` | Terminal: "No Claude Code transcripts found in <dir>. Use Claude Code for a bit, then come back." Exit 1, no HTML |
-| Under 3 Sessions | `comeBackLater` | The EMPTY artboard Slide ("3 sessions? That's not a wrap, that's a napkin. Go build something and come back."), then the Share Card Slide |
+| Under 3 Sessions | `comeBackLater` | The EMPTY artboard Slide ("3 sessions? That's not a wrap, that's a napkin. Go build something and come back."), then the Share Card Slide; the progress bar shows 2 segments (departure: the artboard shows 1) |
 | Roast off or failed | `--no-roast`, no `claude`, non-zero exit, timeout, invalid output | Terminal: one line naming the reason; the Wrap uses the Fallback Archetype; Slide 14 shows no Roast |
 | Call 2 only failed | | The model-written Archetype and Card Line, with no Roast |
 | Skipped data | malformed lines or unknown records | Terminal done line: "skipped N lines" |
@@ -184,7 +188,7 @@ Slides with no artboard reuse the nearest layout:
 
 - A good test drives the CLI as a user would and asserts on what comes out: the HTML file, its embedded stats JSON, the exit code and the terminal text. It asserts nothing about internal function names, so the one file stays free to restructure.
 - **One seam**: `node --test` spawns the CLI with `--dir <fixture> --out <tmp> --no-open`, `CC_UNWRAPPED_CLAUDE=<fake-claude>` and a fixed `TZ` (for example `Asia/Kolkata`), so peak hour, heatmap and streak don't depend on the host. The fake records each stdin it receives to a file and replies with canned JSON; an env switch makes it exit non-zero or print invalid JSON.
-- **Fixture**: a hand-written synthetic projects directory. It covers a Session with Prompts, slash commands, task notifications, an Interrupt and a Rejection; split assistant records sharing one `message.id`; a compaction summary (`isCompactSummary`); a resumed Session file that repeats earlier records and a `message.id` from another file; a Subagent run; an Edit structuredPatch and a Write create; an MCP tool call; a `pr-link`; a malformed line and an unknown record type; prompts spanning two local dates and 2am. A second fixture has 2 Sessions, and an empty directory covers no transcripts.
+- **Fixture**: a hand-written synthetic projects directory, one project folder per topic (core counts, time, work, models, words, roast) so each ticket's assertions stay scoped to its own folder. It covers a Session with Prompts, slash commands, task notifications, an Interrupt and a Rejection; split assistant records sharing one `message.id`; a compaction summary (`isCompactSummary`); a resumed Session file that repeats earlier records and a `message.id` from another file; a Subagent run; an Edit structuredPatch and a Write create; an MCP tool call; a `pr-link`; a malformed line and an unknown record type; prompts spanning two local dates and 2am. A second fixture has 2 Sessions, and an empty directory covers no transcripts.
 - Tests, one per behaviour:
   1. Each stats field matches the hand-computed value for the fixture (Prompt filter, message.id de-duplication, Subagent counting rules, lines, PRs, peak hour, streak, words, skipped counts).
   2. Call 1's recorded stdin contains no Snippet text and no project name. This guards card safety.
@@ -194,7 +198,10 @@ Slides with no artboard reuse the nearest layout:
   6. A fixture project directory whose `cwd` ends in `</script><script>x`, and a fake Roast containing the same string, both round-trip intact in the parsed stats JSON, and the raw string never appears in the HTML.
   7. An empty directory exits 1 with the no-transcripts message and writes no file.
   8. Under 3 Sessions sets `comeBackLater: true`.
-- The browser side (slide navigation, PNG download, layout) is checked by loading the generated Wrap from the fixture and from Parth's real data, both with `--no-roast` and with the roast on. There is no automated browser test.
+  9. A fake call-1 reply whose Card Line repeats a fixture project name gives the Fallback Archetype; a fake call-2 reply that also carries `archetype` and `cardLine` leaves call 1's values in place.
+  10. `stats.card` holds no project name, Snippet or Roast text.
+  11. Local only: the output has no `http://` or `https://` in any `src`, `href`, `url()` or `@import`; the node file imports only `node:` modules; `package.json` has no `dependencies`.
+- The browser side (slide navigation, PNG download, layout) is checked by headless-Chrome screenshots (`google-chrome --headless=new --screenshot`, opening `file:///<abs path>#<n>`) of a synthetic sample render, and finally of Parth's real data with `--no-roast` and with the roast on. Output and screenshots from real data stay in the session scratchpad, never the repo. There is no automated browser test.
 - Prior art: none (new repo).
 
 ## Out of Scope

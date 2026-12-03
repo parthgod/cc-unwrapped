@@ -1,0 +1,19 @@
+# 04: Slide player and Wrapped pop shell
+
+**What to build:** Opening a Wrap shows the cover as a full-screen story: a 9:16 column on a dark blurred backdrop (full screen on mobile) with a segmented progress bar. Right-half tap, click, right arrow and space go forward; left-half tap and left arrow go back. Slide tickets 11-15 plug their Slides into this player.
+
+**Blocked by:** 02 (views its sample render).
+
+**Status:** ready-for-agent
+
+**Spec:** `.scratch/cc-unwrapped/spec.md` § Browser side (Slide player bullet, `textContent` bullet); § UI "Pattern", Slide 1 row. Canvas artboards S1, Mobile: https://claude.ai/artifact/RcqUJhho2nmv862s5tYH4S
+
+**Test seam:** none automated (spec § Testing Decisions: the browser side is checked by loading the page). Verify with the sample render from 02 in headless Chrome (`google-chrome --headless=new --window-size=1440,900 --screenshot=<png> file:///<abs path>#<n>`; `playwright-cli` is not installed on this machine), at 1440x900 and 390x844.
+
+- [ ] A Slide registry seeded with 15 named slots in the spec's order plus a come-back-later slot. Each slot holds a function from the stats to a DOM node, a predicate saying whether it shows, and a flag saying whether it shows when `comeBackLater` is true (only the come-back-later slot and the Share Card slot do). Tickets 11-15 each fill only their own slots, so they never edit the same function. Empty slots are skipped. The progress bar has one segment per showing Slide.
+- [ ] Navigation as above, plus: a tap on an interactive element (any button, or an element marked as tap-to-reveal) acts on that element and never navigates. No auto-advance. Opening the page with `#<n>` starts on Slide n, so each Slide can be screenshotted.
+- [ ] Wrapped pop shell: per-Slide saturated gradient backgrounds, abstract shapes, heavy system sans-serif stack (offline), matching the S1 artboard's look. No Anthropic, Claude or Spotify marks.
+- [ ] The cover Slide (S1): "Claude Code, Unwrapped", the date range, the days-kept Quip, and "not affiliated with Anthropic".
+- [ ] Every transcript-derived or model-derived string reaches the DOM through `textContent` (a shared text helper the Slide tickets use).
+- [ ] Shared number formatting: thousands separators and compact units (48k, 41.7B).
+- [ ] Screenshots of S1 at desktop and mobile size match the artboards; departures are listed in the report.
