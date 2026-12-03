@@ -298,7 +298,65 @@ function statWork(stats, c, st) {
 // Stat group: models
 // ---------------------------------------------------------------------------------------------
 
-function statModels(stats, c, st) {}
+// API list prices, USD per MTok: [input, output, 5-minute cache write, 1-hour cache write, cache read].
+// Taken from the claude-api skill's model table (cached 3-Nov-2026), keyed by model id without a -YYYYMMDD
+// suffix. Writes are the skill's stated 1.25x / 2x of input; reads are 0.1x unless the skill states
+// otherwise. Haiku 5.5 is priced at its rate for prompts up to 100K tokens (ponytail: the long-prompt
+// tier is ignored, so its cost is a floor). Ids not listed here are unpriced. [to verify] against the
+// pricing page before release.
+const PRICE_ASOF = '3-Nov-2026';
+const PRICES = new Map(Object.entries({
+  'claude-fable-5-2': [8, 40, 10, 16, 0.2], 'claude-mythos-5-2': [8, 40, 10, 16, 0.2],
+  'claude-fable-5-1': [10, 50, 12.5, 20, 0.25], 'claude-mythos-5-1': [10, 50, 12.5, 20, 0.25],
+  'claude-fable-5': [10, 50, 12.5, 20, 1], 'claude-mythos-5': [10, 50, 12.5, 20, 1],
+  'claude-opus-5-5': [4, 20, 5, 8, 0.2],
+  'claude-opus-5': [5, 25, 6.25, 10, 0.5], 'claude-opus-4-8': [5, 25, 6.25, 10, 0.5],
+  'claude-opus-4-7': [5, 25, 6.25, 10, 0.5], 'claude-opus-4-6': [5, 25, 6.25, 10, 0.5],
+  'claude-sonnet-5-5': [2, 10, 2.5, 4, 0.1], 'claude-sonnet-5': [2, 10, 2.5, 4, 0.2],
+  'claude-sonnet-4-6': [3, 15, 3.75, 6, 0.3],
+  'claude-haiku-5-5': [0.1, 0.5, 0.125, 0.2, 0.01], 'claude-haiku-4-5': [1, 5, 1.25, 2, 0.1],
+}));
+
+const num = (x) => (Number.isFinite(x) ? x : 0);
+
+// st.seen: message.id set; st.by: model id -> { n, input, output, read, w5, w1h }. The first record seen
+// for a message.id supplies its model and usage. Model <synthetic> is excluded.
+function statModels(stats, c, st) {
+  if (c) {
+    st.seen ??= new Set(); st.by ??= new Map();
+    const m = c.rec.type === 'assistant' ? c.rec.message : null;
+    if (!m || typeof m.id !== 'string' || typeof m.model !== 'string' || st.seen.has(m.id)) return;
+    st.seen.add(m.id);
+    if (m.model === '<synthetic>') return;
+    const u = m.usage ?? {};
+    const cc = u.cache_creation;
+    const split = cc && (Number.isFinite(cc.ephemeral_5m_input_tokens) || Number.isFinite(cc.ephemeral_1h_input_tokens));
+    const e = st.by.get(m.model) ?? { n: 0, input: 0, output: 0, read: 0, w5: 0, w1h: 0 };
+    e.n++; e.input += num(u.input_tokens); e.output += num(u.output_tokens); e.read += num(u.cache_read_input_tokens);
+    e.w5 += split ? num(cc.ephemeral_5m_input_tokens) : num(u.cache_creation_input_tokens);
+    e.w1h += split ? num(cc.ephemeral_1h_input_tokens) : 0;
+    st.by.set(m.model, e);
+    return;
+  }
+  if (!st.by) return;
+  const round3 = (x) => Math.round(x * 1000) / 1000;
+  const all = [...st.by];
+  const total = all.reduce((a, [, e]) => a + e.n, 0);
+  stats.models = all.map(([name, e]) => ({ name, share: round3(e.n / total) }))
+    .sort((a, b) => b.share - a.share || (a.name < b.name ? -1 : 1));
+  const t = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheHitRate: 0 };
+  let usd = 0, unpriced = 0;
+  for (const [name, e] of all) {
+    t.input += e.input; t.output += e.output; t.cacheRead += e.read; t.cacheWrite += e.w5 + e.w1h;
+    const p = PRICES.get(name.replace(/-\d{8}$/, ''));
+    if (!p) { unpriced++; continue; }
+    usd += (e.input * p[0] + e.output * p[1] + e.w5 * p[2] + e.w1h * p[3] + e.read * p[4]) / 1e6;
+  }
+  const denom = t.input + t.cacheRead + t.cacheWrite;
+  t.cacheHitRate = denom ? round3(t.cacheRead / denom) : 0;
+  stats.tokens = t;
+  stats.apiCost = { usd: Math.round(usd * 100) / 100, asOf: PRICE_ASOF, unpricedModels: unpriced };
+}
 
 // ---------------------------------------------------------------------------------------------
 // Stat group: words
