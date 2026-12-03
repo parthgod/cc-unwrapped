@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (views its sample render).
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § Browser side (Slide player bullet, `textContent` bullet); § UI "Pattern", Slide 1 row. Canvas artboards S1, Mobile: https://claude.ai/artifact/RcqUJhho2nmv862s5tYH4S
 
@@ -18,3 +18,7 @@
 - [ ] Shared layout builders for the three canvas layouts the Slide tickets reuse: S2 (hero number, label, Quip), S12 (side-by-side big counters) and S7 (ranked bars), so tickets 11-14 compose them instead of each writing its own.
 - [ ] Shared number formatting: thousands separators and compact units (48k, 41.7B).
 - [ ] Screenshots of S1 at desktop and mobile size match the artboards; departures are listed in the report.
+
+## Resolution
+
+Slide player, pop shell, cover Slide, 16-slot registry with per-slot function and CSS block, shared `el`/format helpers and S2/S12/S7 layout builders in `bin/template.html`.
