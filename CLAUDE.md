@@ -1,0 +1,33 @@
+# cc-unwrapped
+
+`npx cc-unwrapped` reads the Claude Code transcripts on the user's machine and writes a self-contained HTML **Wrap** of story **Slides** ending on a downloadable **Share Card**. Vocabulary: `GLOSSARY.md`.
+
+## Invariants
+
+These hold in every change; a test guards each one that a test can reach.
+
+- **Local only.** The CLI uploads nothing. The single network path is the user's own `claude -p`, used for the **Roast**.
+- **Card safety.** The **Share Card** is built only from aggregate numbers, the **Archetype** and the **Card Line**. The Archetype and Card Line come from the model call that never sees **Snippets** or project names, or from the **Fallback Archetype** rules.
+- **Escape everything from a transcript or a model.** Prompt text, Snippets, project names and model output render through text nodes (never `innerHTML`), and the embedded data JSON escapes `<`.
+- **Zero runtime dependencies**, Node >= 18. The browser side is inline vanilla JS and CSS in the page; the cards are drawn on `<canvas>`, with system fonts so the page works offline.
+- **Synthetic data only** in tests, fixtures and docs. A real transcript never enters the repo.
+
+## Commands
+
+- Test: `node --test`
+- Run on your own data: `node bin/cc-unwrapped.js` (add `--no-roast --no-open` for a quick loop)
+
+## Transcript gotchas
+
+- Claude Code writes one assistant message as several records, one per content block, each repeating `usage`. Count tokens and model use once per `message.id`.
+- The transcript format is undocumented and drifts between Claude Code versions. Skip and count unknown record types and malformed lines; never throw on them.
+
+## Agent skills
+
+### Issue tracker
+
+Local markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root, ADRs in `docs/adr/`. See `docs/agents/domain.md`.
