@@ -109,7 +109,7 @@
   .s-tools { background: linear-gradient(165deg, #FFD60A 0%, #FF5A1F 100%); --ink: #12001F; --pop: #FFD60A; }
   .s-tools .sh1 { width: 56cqw; height: 56cqw; right: -18.6cqw; top: 9.3cqw; background: #FF2E93; border-radius: 55% 45% 40% 60% / 50% 55% 45% 50%; }
   .s-tools .sh2 { width: 28cqw; height: 28cqw; left: -9.3cqw; top: 8cqw; border: 5cqw solid #7A1BFF; border-radius: 50%; box-sizing: border-box; }
-  .s-tools .hero, .s-models .hero { white-space: pre-line; font-size: 17.7cqw; line-height: .9; }
+  .s-tools .hero, .s-models .hero { white-space: pre-line; font-size: 17.7cqw; line-height: 1; }
 
   /* ==== slide: code ==== */
   .s-code { background: linear-gradient(165deg, #2EE6A6 0%, #0A8F6A 100%); --ink: #031A12; --pop: #2EE6A6; }
@@ -141,6 +141,7 @@
   .s-tokens .sh1 { width: 65cqw; height: 65cqw; right: -23cqw; top: 7cqw; background: #FF2E93; border-radius: 50%; }
   .s-tokens .sh2 { width: 40cqw; height: 40cqw; left: -14cqw; top: 22cqw; background: #00E5FF; border-radius: 62% 38% 46% 54% / 48% 60% 40% 52%; opacity: .9; }
   .s-tokens .hero { font-size: 26cqw; line-height: .85; }
+  .s-tokens .total { font-size: 3.6cqw; font-weight: 700; }
   .s-tokens .bill { display: flex; align-items: center; gap: 3.7cqw; background: rgba(10, 0, 60, .6); border-radius: 4.6cqw; padding: 3.3cqw 3.7cqw; }
   .s-tokens .ring { flex: none; width: 21cqw; height: 21cqw; border-radius: 50%; display: grid; place-items: center;
     background: conic-gradient(var(--pop) calc(var(--p) * 1%), rgba(255, 255, 255, .22) 0); }
@@ -230,6 +231,7 @@
       return String(s) + units[i][1];
     }
   }
+  var pctLabel = function (x) { return Math.round(x.share * 100) + '%'; };
   // Prompts a day: one decimal under 10 (1.7, 0.4), compact above.
   function fmtPerDay(n) { return n < 10 ? String(Math.round(n * 10) / 10) : fmtCompact(n); }
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -407,7 +409,7 @@
     var s = slideShell('tools');
     addShapes(s, 2);
     s.appendChild(layoutBars({ kicker: 'Top tools', headline: top.name + '\n' + pct + '%',
-      rows: t.map(function (x, i) { return { label: '#' + (i + 1) + '  ' + x.name, text: Math.round(x.share * 100) + '%', value: x.share }; }),
+      rows: t.map(function (x, i) { return { label: '#' + (i + 1) + '  ' + x.name, text: pctLabel(x), value: x.share }; }),
       quip: quip }));
     return s;
   }
@@ -423,7 +425,7 @@
     var s = slideShell('code');
     addShapes(s, 2);
     s.appendChild(layoutCounters({ kicker: 'Lines of code',
-      counters: [{ label: 'added', value: '+' + fmt(a) }, { label: 'removed', value: '-' + fmt(r) }],
+      counters: [{ label: 'added', value: '+' + fmt(a) }, { label: 'removed', value: '\u2212' + fmt(r) }],
       footer: stats.prs > 0 ? fmtInt(stats.prs) + (stats.prs === 1 ? ' pull request.' : ' pull requests.') : null, quip: quip }));
     return s;
   }
@@ -453,7 +455,7 @@
     var s = slideShell('languages');
     addShapes(s, 2);
     s.appendChild(layoutBars({ kicker: 'Top languages',
-      rows: l.map(function (x) { return { label: x.name, text: Math.round(x.share * 100) + '%', value: x.share }; }),
+      rows: l.map(function (x) { return { label: x.name, text: pctLabel(x), value: x.share }; }),
       extra: p.length ? list : null, quip: quip }));
     return s;
   }
@@ -470,13 +472,12 @@
     var s = slideShell('models');
     addShapes(s, 2);
     s.appendChild(layoutBars({ kicker: 'Model split', headline: top.name + '\n' + pct + '%',
-      rows: m.map(function (x) { return { label: x.name, text: Math.round(x.share * 100) + '%', value: x.share }; }),
+      rows: m.map(function (x) { return { label: x.name, text: pctLabel(x), value: x.share }; }),
       quip: quip }));
     return s;
   }
 
   // ==== slide: tokens ====
-  function fmtAsOf(iso) { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso; var p = iso.split('-'); return Number(p[2]) + '-' + MONTHS[Number(p[1]) - 1] + '-' + p[0]; }
   function slideTokens(stats) {
     var t = stats.tokens, c = stats.apiCost, rate = Math.round(t.cacheHitRate * 100);
     var quip = t.cacheRead < 1e9 ? fmtCompact(t.cacheRead) + ' tokens read from cache. Claude has barely met your codebase, and it’s still not impressed.'
@@ -487,13 +488,13 @@
     ring.appendChild(el('span', null, rate + '%'));
     var cost = el('div');
     cost.append(el('div', 'usd', '$' + (c.usd >= 100000 ? fmtCompact(c.usd) : fmtInt(c.usd))),
-      el('small', null, 'at API list prices'), el('small', null, 'as of ' + fmtAsOf(c.asOf)), el('small', null, 'cache hit rate ' + rate + '%'));
+      el('small', null, 'at API list prices'), el('small', null, 'as of ' + c.asOf), el('small', null, 'cache hit rate ' + rate + '%'));
     if (c.unpricedModels > 0) cost.appendChild(el('small', null, c.unpricedModels + (c.unpricedModels === 1 ? ' model' : ' models') + ' not priced, so the real figure is higher.'));
     var bill = el('div', 'bill');
     bill.append(ring, cost);
     var s = slideShell('tokens');
     addShapes(s, 2);
-    s.append(el('div', 'kicker', 'Tokens'), el('div', 'hero', fmtCompact(t.cacheRead)), el('div', 'label', 'cache-read tokens'), bill, el('div', 'quip', quip));
+    s.append(el('div', 'kicker', 'Tokens'), el('div', 'hero', fmtCompact(t.cacheRead)), el('div', 'label', 'cache-read tokens'), el('div', 'total', fmtCompact(t.input + t.output + t.cacheRead + t.cacheWrite) + ' tokens in total · ' + rate + '% from cache'), bill, el('div', 'quip', quip));
     return s;
   }
 
@@ -711,7 +712,7 @@
       c.fillStyle = 'rgba(18, 0, 31, .88)'; c.beginPath(); c.roundRect(tx, ty, tw, th, L.tR); c.fill();
       c.textAlign = 'left';
       if (t[0] === null) { // lines +/-: "+48k" cyan, "-31k" pink, on one line
-        var plus = '+' + fmtCompact(card.linesAdded), minus = '-' + fmtCompact(card.linesRemoved), px = L.tLines;
+        var plus = '+' + fmtCompact(card.linesAdded), minus = '\u2212' + fmtCompact(card.linesRemoved), px = L.tLines;
         cardFont(c, 900, px, -.03);
         while (px > 12 && c.measureText(plus + ' ' + minus).width > tw - 2 * L.tX) { px -= 2; cardFont(c, 900, px, -.03); }
         c.fillStyle = t[2]; c.fillText(plus, tx + L.tX, mid);

@@ -129,7 +129,7 @@ type Stats = {
 
 ### Browser side
 
-- Slide player: one Slide visible at a time. Right-half tap, click, right arrow and space go forward; left-half tap and left arrow go back. A tap on an interactive element (a blurred project name, a Download button) acts on that element only and never navigates. No auto-advance. Opening the page with `#<n>` starts on Slide n (used for screenshots). The progress bar has one segment per Slide in this Wrap. Slides whose data is missing are left out: the Roast Slide body without a Roast, and the PR stat when the count is 0.
+- Slide player: one Slide visible at a time. Right-half tap, click, right arrow and space go forward; left-half tap and left arrow go back. A tap on an interactive element (a blurred project name, a Download button) acts on that element only and never navigates. No auto-advance. Opening the page with `#<n>` starts on Slide n, where n is the position among the Slides this Wrap shows (as on the progress bar), not the spec's Slide number (used for screenshots). The progress bar has one segment per Slide in this Wrap. Slides whose data is missing are left out: the Roast Slide body without a Roast, and the PR stat when the count is 0.
 - Card renderer: draws the Share Card on a `<canvas>` at 1080x1920 and 1080x1080 from `stats.card` only. The node side builds `card` from listed fields: aggregate numbers, the top built-in tool name (MCP tools skipped, since a server name can be internal; '-' when the top 5 hold none), the top model's family, the Archetype and the Card Line. The renderer draws it and downloads it via `toBlob` and an `a[download]` link (`cc-unwrapped-9x16.png`, `cc-unwrapped-1x1.png`). System font stack only, so it works offline.
 - Every transcript-derived or model-derived string (project names, Roast, longest-Prompt figure label) is set with `textContent`.
 
@@ -158,7 +158,7 @@ Approved canvas: https://claude.ai/artifact/RcqUJhho2nmv862s5tYH4S (approved by 
 | 8 | Lines +/- and PRs | none | "+48,210 / -31,004. Net positive. Barely." |
 | 9 | Top languages; top projects blurred, tap to reveal | none | "Mostly TypeScript. We're sorry." |
 | 10 | Model split | none | "84% Opus. Money is a social construct." |
-| 11 | Tokens, cache hit rate, API-price equivalent | S11 | "Claude has read your codebase more times than you have." |
+| 11 | Tokens (cache-read hero, and a line under it: `<total> tokens in total · <pct>% from cache`, total = input + output + cache read + cache write), cache hit rate, API-price equivalent | S11 | "Claude has read your codebase more times than you have." |
 | 12 | "please" vs the most-used swear (thanks as a small line beneath), with swears by weekday | S12 | "Polite on Monday, feral by Thursday." |
 | 13 | Interrupts, Rejections, "no" and "why" counts, longest Prompt | none | "You interrupted Claude 140 times. Let the poor thing finish a sentence." |
 | 14 | Archetype, Card Line, Roast | S14 | Model-written; with no Roast, the Archetype and Card Line alone |

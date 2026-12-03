@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // cc-unwrapped: the whole node side in one file. Sections: reader, aggregator, roaster, page builder, CLI.
-// Later tickets add one top-level function per stat group (aggregator) and per Slide (template side).
 import { parseArgs } from 'node:util';
-import { createReadStream, readdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { join, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 
 // ---------------------------------------------------------------------------------------------
@@ -86,6 +86,9 @@ function emptyStats() {
   };
 }
 
+const round3 = (x) => Math.round(x * 1000) / 1000;
+// Monday-first weekday, 0-6.
+const weekdayIndex = (d) => (d.getDay() + 6) % 7;
 const localDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // Tracks the first and last local date across read records.
@@ -162,7 +165,13 @@ function classifyRecord(rec, file, seen) {
 function makeAggregator(stats) {
   const seen = new Set();
   const promptSessions = new Set();
-  const st = { time: {}, work: {}, models: {}, words: {}, roast: { snippets: [], cwds: new Map() } };
+  const st = {
+    time: { times: new Map(), days: new Map(), prompted: new Set() },
+    work: { tools: new Map(), langs: new Map(), prs: new Set(), cwd: new Map(), prompts: new Map() },
+    models: { seen: new Set(), by: new Map() },
+    words: {},
+    roast: { snippets: [], cwds: new Map() },
+  };
   const groups = (c) => { statTime(stats, c, st.time); statWork(stats, c, st.work); statModels(stats, c, st.models); statWords(stats, c, st.words); collectRoastMaterial(c, st.roast); };
   return {
     add(rec, file) {
@@ -186,7 +195,7 @@ function makeAggregator(stats) {
 }
 
 // Stat groups: each is called with every non-duplicate classified record, then once with c = null at the
-// end of the pass. `st` is the group's own scratch object. A later ticket fills only its own function.
+// end of the pass. `st` is the group's own scratch object.
 
 // ---------------------------------------------------------------------------------------------
 // Stat group: time
@@ -197,7 +206,6 @@ const SESSION_GAP_MS = 30 * 60 * 1000;
 // st.times: Session path -> record timestamps; st.days: local date -> Prompts. Sessions are the ones with a Prompt.
 function statTime(stats, c, st) {
   if (c) {
-    st.times ??= new Map(); st.days ??= new Map(); st.prompted ??= new Set();
     if (!c.session) return;
     const t = Date.parse(c.rec.timestamp);
     if (Number.isNaN(t)) return;
@@ -206,13 +214,12 @@ function statTime(stats, c, st) {
     if (c.isPrompt) {
       st.prompted.add(c.session);
       const d = new Date(t);
-      stats.heatmap[(d.getDay() + 6) % 7][d.getHours()]++;
+      stats.heatmap[weekdayIndex(d)][d.getHours()]++;
       const key = localDate(d);
       st.days.set(key, (st.days.get(key) ?? 0) + 1);
     }
     return;
   }
-  if (!st.times) return;
   let totalMs = 0, best = { ms: -1, first: 0 };
   for (const [session, ts] of st.times) {
     if (!st.prompted.has(session)) continue;
@@ -254,7 +261,7 @@ const LANGUAGES = {
 const topShares = (map, n = 5) => {
   const total = [...map.values()].reduce((a, b) => a + b, 0);
   return [...map].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n)
-    .map(([name, v]) => ({ name, share: Math.round((v / total) * 1000) / 1000 }));
+    .map(([name, v]) => ({ name, share: round3(v / total) }));
 };
 
 // The last folder of a Session's first cwd; '' when there is none.
@@ -265,7 +272,6 @@ const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
 // st.tools, st.langs: name -> count; st.prs: prUrl set; st.cwd, st.prompts: Session path -> cwd, Prompt count.
 function statWork(stats, c, st) {
   if (c) {
-    st.tools ??= new Map(); st.langs ??= new Map(); st.prs ??= new Set(); st.cwd ??= new Map(); st.prompts ??= new Map();
     const { rec } = c;
     if (rec.type === 'pr-link') { if (typeof rec.prUrl === 'string') st.prs.add(rec.prUrl); return; }
     if (c.session) {
@@ -284,14 +290,13 @@ function statWork(stats, c, st) {
       }
     } else if (rec.type === 'user') {
       const r = rec.toolUseResult;
-      if (r?.type === 'create' && typeof r.content === 'string') stats.lines.added += r.content.replace(/\n$/, '').split('\n').length;
+      if (r?.type === 'create' && typeof r.content === 'string') stats.lines.added += r.content === '' ? 0 : r.content.replace(/\n$/, '').split('\n').length;
       else if (Array.isArray(r?.structuredPatch)) {
         for (const h of r.structuredPatch) for (const l of h.lines) { if (l[0] === '+') stats.lines.added++; else if (l[0] === '-') stats.lines.removed++; }
       }
     }
     return;
   }
-  if (!st.tools) return;
   stats.tools = topShares(st.tools);
   stats.languages = topShares(st.langs);
   stats.prs = st.prs.size;
@@ -311,7 +316,8 @@ function statWork(stats, c, st) {
 // Taken from the claude-api skill's model table (cached 3-Nov-2026), keyed by model id without a -YYYYMMDD
 // suffix. Writes are the skill's stated 1.25x / 2x of input; reads are 0.1x unless the skill states
 // otherwise. Haiku 5.5 is priced at its rate for prompts up to 100K tokens (ponytail: the long-prompt
-// tier is ignored, so its cost is a floor). Ids not listed here are unpriced. [to verify] against the
+// tier is ignored, so its cost is a floor). The opus-4-5/4-1/4 and sonnet-4-5/4 rows come from the published
+// pricing page (3-Dec-2026), not the skill's table. Ids not listed here are unpriced. [to verify] against the
 // pricing page before release.
 const PRICE_ASOF = '3-Nov-2026';
 const PRICES = new Map(Object.entries({
@@ -322,7 +328,8 @@ const PRICES = new Map(Object.entries({
   'claude-opus-5': [5, 25, 6.25, 10, 0.5], 'claude-opus-4-8': [5, 25, 6.25, 10, 0.5],
   'claude-opus-4-7': [5, 25, 6.25, 10, 0.5], 'claude-opus-4-6': [5, 25, 6.25, 10, 0.5],
   'claude-sonnet-5-5': [2, 10, 2.5, 4, 0.1], 'claude-sonnet-5': [2, 10, 2.5, 4, 0.2],
-  'claude-sonnet-4-6': [3, 15, 3.75, 6, 0.3],
+  'claude-sonnet-4-6': [3, 15, 3.75, 6, 0.3], 'claude-sonnet-4-5': [3, 15, 3.75, 6, 0.3], 'claude-sonnet-4': [3, 15, 3.75, 6, 0.3],
+  'claude-opus-4-5': [5, 25, 6.25, 10, 0.5], 'claude-opus-4-1': [15, 75, 18.75, 30, 1.5], 'claude-opus-4': [15, 75, 18.75, 30, 1.5],
   'claude-haiku-5-5': [0.1, 0.5, 0.125, 0.2, 0.01], 'claude-haiku-4-5': [1, 5, 1.25, 2, 0.1],
 }));
 
@@ -333,7 +340,6 @@ const num = (x) => (Number.isFinite(x) ? x : 0);
 // (Opus, Sonnet, Haiku, Other); pricing and unpricedModels keep the raw ids.
 function statModels(stats, c, st) {
   if (c) {
-    st.seen ??= new Set(); st.by ??= new Map();
     const m = c.rec.type === 'assistant' ? c.rec.message : null;
     if (!m || typeof m.id !== 'string' || typeof m.model !== 'string' || st.seen.has(m.id)) return;
     st.seen.add(m.id);
@@ -348,8 +354,6 @@ function statModels(stats, c, st) {
     st.by.set(m.model, e);
     return;
   }
-  if (!st.by) return;
-  const round3 = (x) => Math.round(x * 1000) / 1000;
   const all = [...st.by];
   const total = all.reduce((a, [, e]) => a + e.n, 0);
   stats.models = mergeShares(all.map(([name, e]) => ({ name, share: e.n / total })), modelFamily)
@@ -383,7 +387,7 @@ const SWEARS = {
   bullshit: /\bbullshit\w*/g,
   ffs: /\bffs\b/g,
 };
-const WORDS = { please: /\bplease\b/g, thanks: /\b(?:thanks|thank you)\b/g, no: /\bno\b/g, why: /\bwhy\b/g };
+const WORDS = { please: /\bplease\b/g, thanks: /\b(?:thanks|thank you)\b/g, no: /\bno\b(?!-)/g, why: /\bwhy\b/g };
 const countMatches = (re, text) => text.match(re)?.length ?? 0;
 
 function statWords(stats, c, st) {
@@ -395,7 +399,7 @@ function statWords(stats, c, st) {
     const n = countMatches(SWEARS[k], text);
     if (n) { stats.words.swears[k] = (stats.words.swears[k] ?? 0) + n; swears += n; }
   }
-  stats.words.swearsByWeekday[(new Date(c.rec.timestamp).getDay() + 6) % 7] += swears;
+  stats.words.swearsByWeekday[weekdayIndex(new Date(c.rec.timestamp))] += swears;
   stats.longestPromptChars = Math.max(stats.longestPromptChars, c.text.length);
 }
 
@@ -436,7 +440,7 @@ function fallbackArchetype(stats) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Roaster (pipeline stages 3-5): added by the roast tickets
+// Roaster (pipeline stages 3-5)
 // ---------------------------------------------------------------------------------------------
 
 // Snippet picker (stage 3). Each swear weighs 3, the ALL-CAPS ratio up to 4, each !!! or ??? 2, each why/no/wtf/again 1,
@@ -458,15 +462,13 @@ function scorePrompt(text) {
 const bySpice = (a, b) => b.score - a.score || a.i - b.i;
 const topSnippets = (list) => list.sort(bySpice).slice(0, SNIPPETS).map((s) => s.text);
 
-// Not a stat group: it writes only to its own st (Snippets as a running top list, and each Session's first
+// Not a stat group: it writes only to its own st (every Snippet candidate, and each Session's first
 // cwd for the call-1 output check), never to stats.
 function collectRoastMaterial(c, st) {
   if (!c) return;
   if (c.session && !st.cwds.has(c.session) && typeof c.rec.cwd === 'string') st.cwds.set(c.session, c.rec.cwd);
   if (!c.isPrompt) return;
-  st.n = (st.n ?? 0) + 1;
-  st.snippets.push({ score: scorePrompt(c.text), i: st.n, text: c.text.replace(/\s+/g, ' ').trim().slice(0, SNIPPET_CHARS) });
-  if (st.snippets.length >= 10 * SNIPPETS) st.snippets = st.snippets.sort(bySpice).slice(0, SNIPPETS);
+  st.snippets.push({ score: scorePrompt(c.text), i: st.snippets.length, text: c.text.replace(/\s+/g, ' ').trim().slice(0, SNIPPET_CHARS) });
 }
 
 // Roast input: an allowlist of named fields, never "stats minus X". Numbers, built-in tool names (every
@@ -478,7 +480,7 @@ const modelFamily = (id) => {
 function mergeShares(list, nameOf) {
   const m = new Map();
   for (const { name, share } of list) m.set(nameOf(name), (m.get(nameOf(name)) ?? 0) + share);
-  return [...m].map(([name, share]) => ({ name, share: Math.round(share * 1000) / 1000 }));
+  return [...m].map(([name, share]) => ({ name, share: round3(share) }));
 }
 const BUILTIN_TOOLS = new Set(['Bash', 'Read', 'Edit', 'Write', 'MultiEdit', 'Glob', 'Grep', 'LS', 'WebFetch', 'WebSearch', 'Task', 'Agent',
   'TodoWrite', 'NotebookEdit', 'NotebookRead', 'BashOutput', 'KillShell', 'ExitPlanMode', 'Skill', 'SlashCommand']);
@@ -623,7 +625,7 @@ function buildCard(s) {
 // ---------------------------------------------------------------------------------------------
 
 // Every "<" in the JSON becomes \u003c so no transcript or model string can close the script tag.
-function buildPage(stats) {
+export function buildPage(stats) {
   const template = readFileSync(new URL('./template.html', import.meta.url), 'utf8');
   const json = JSON.stringify(stats).replace(/</g, '\\u003c');
   return template.replace('__STATS_JSON__', () => json);
@@ -695,4 +697,7 @@ async function main() {
   if (!values['no-open']) openFile(values.out);
 }
 
-main().catch((e) => { console.error(e?.message ?? e); process.exit(1); });
+// Only the entry point runs main; realpath so an npx symlink to the bin still counts.
+if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((e) => { console.error(e?.message ?? e); process.exit(1); });
+}

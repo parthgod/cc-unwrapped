@@ -3,20 +3,11 @@
 // Writes sample-full.html, sample-come-back-later.html, sample-no-roast.html and sample-long.html.
 // No <out-dir> writes to a fresh temp directory (never into the repo; `node --test` runs this file bare).
 // All numbers are synthetic (the approved canvas's), never from a transcript.
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-const here = dirname(fileURLToPath(import.meta.url));
-
-// Same builder as the CLI's page builder (bin/cc-unwrapped.js buildPage, not exported): inline the
-// stats JSON with every "<" as <. The sample test asserts the escaping holds.
-export function buildPage(stats) {
-  const template = readFileSync(join(here, '..', 'bin', 'template.html'), 'utf8');
-  const json = JSON.stringify(stats).replace(/</g, '\\u003c');
-  return template.replace('__STATS_JSON__', () => json);
-}
+import { buildPage } from '../bin/cc-unwrapped.js';
 
 // Mon-first 7x24 prompt counts, shaped like the canvas S4 heatmap: night peak at 2am, lighter weekends.
 const heatmap = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => {
@@ -38,7 +29,7 @@ export const full = {
   projects: [['synth-app', 2104], ['synth-api', 1311], ['synth-docs', 702], ['synth-infra', 455], ['synth-tools', 240]].map(([name, prompts]) => ({ name, prompts })),
   models: [['Opus', 0.84], ['Sonnet', 0.14], ['Haiku', 0.02]].map(([name, share]) => ({ name, share })),
   tokens: { input: 310_000_000, output: 95_000_000, cacheRead: 41_700_000_000, cacheWrite: 1_250_000_000, cacheHitRate: 0.97 },
-  apiCost: { usd: 8214, asOf: '2026-12-03', unpricedModels: 0 },
+  apiCost: { usd: 8214, asOf: '3-Nov-2026', unpricedModels: 0 },
   words: { please: 312, thanks: 0, no: 188, why: 96, swears: { fuck: 47, shit: 21, damn: 9 }, swearsByWeekday: [2, 4, 6, 14, 11, 7, 3] },
   interrupts: 140, rejections: 58, longestPromptChars: 6420,
   archetype: { title: 'The 2am Refactorer', cardLine: 'Ships at dawn. Regrets at standup.', source: 'claude' },

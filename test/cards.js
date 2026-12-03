@@ -5,7 +5,8 @@ import { writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildPage, variants } from './sample.js';
+import { buildPage } from '../bin/cc-unwrapped.js';
+import { variants } from './sample.js';
 
 // Runs inside the template's closure, after the player starts, so it reaches drawCard.
 const snippet = `
