@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (uses its page builder).
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § Stats shape; § Testing Decisions (browser check bullet); § UI "States" row Long data.
 
@@ -13,3 +13,7 @@
 - [ ] The sample lives under the test directory and follows the spec's Stats shape exactly, `card` included. It is synthetic, with no real transcript data.
 - [ ] One command writes all four variants to a directory given on the command line (the session scratchpad when used by the browser tickets), never into the repo.
 - [ ] The test above passes.
+
+## Resolution
+
+Added test/sample.js (four synthetic Stats variants, `node test/sample.js <out-dir>`) and test/sample.test.js; gate passed (9 tests).
