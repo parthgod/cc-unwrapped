@@ -2,33 +2,346 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Claude Code, Unwrapped</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-  #wrap { display: flex; align-items: center; justify-content: center; height: 100%; }
-  .slide { text-align: center; padding: 24px; }
-  .slide h1 { font-size: 40px; margin: 0 0 12px; }
-  .slide p { margin: 4px 0; opacity: .8; }
+  /* ==== shell: player, progress bar, shared Slide parts ==== */
+  html, body { margin: 0; height: 100%; background: #0a0a10; color: #fff; overflow: hidden;
+    font-family: "Arial Black", "Helvetica Neue", Arial, system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 800;
+    -webkit-tap-highlight-color: transparent; }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #backdrop { position: absolute; inset: -120px; filter: blur(90px); opacity: .45; }
+  #col { position: relative; height: 85vh; aspect-ratio: 9 / 16; max-width: 100vw; border-radius: 24px; overflow: hidden;
+    container-type: size; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); user-select: none; -webkit-user-select: none; }
+  @media (max-width: 600px) {
+    #backdrop { display: none; }
+    #col { width: 100vw; height: 100vh; height: 100dvh; max-width: none; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+  }
+  #bar { position: absolute; top: 3.3cqw; left: 3.3cqw; right: 3.3cqw; display: flex; gap: 1cqw; z-index: 5; color: var(--ink, #fff); }
+  #bar i { flex: 1; height: 1cqw; min-height: 3px; border-radius: 2px; background: currentColor; opacity: .3; }
+  #bar i.on { opacity: 1; }
+  .slide { position: absolute; inset: 0; box-sizing: border-box; padding: 14cqw 6.5cqw 8cqw; display: flex; flex-direction: column;
+    justify-content: flex-end; gap: 3cqw; color: var(--ink, #fff); overflow: hidden; line-height: 1.1; }
+  .slide > * { position: relative; }
+  .sh { position: absolute !important; display: block; }
+  .kicker { font-size: 3.3cqw; letter-spacing: .16em; text-transform: uppercase; font-weight: 800; }
+  .hero { font-size: 23cqw; letter-spacing: -.04em; line-height: .9; font-weight: 900; overflow-wrap: anywhere; }
+  .label { font-size: 5.8cqw; font-weight: 800; }
+  .tag { align-self: flex-start; background: var(--ink); color: var(--pop, #fff); font-size: 10cqw; letter-spacing: -.02em;
+    padding: 1.4cqw 3.7cqw; border-radius: 3.3cqw; transform: rotate(-2deg); font-weight: 900; }
+  .quip { font-size: 5.1cqw; font-weight: 700; line-height: 1.2; max-width: 80cqw; }
+  .ctrs { display: flex; flex-direction: column; gap: 2.8cqw; }
+  .ctrs.grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .ctr { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; border-radius: 4.6cqw; padding: 1.4cqw 4.2cqw;
+    background: var(--pop, #fff); color: var(--ink, #000); min-width: 0; }
+  .ctr:nth-child(even) { background: var(--ink); color: var(--pop, #fff); }
+  .ctrs.grid .ctr { flex-direction: column; align-items: flex-start; padding: 3cqw 4cqw; }
+  .ctr b { font-size: 21cqw; letter-spacing: -.04em; line-height: 1; font-weight: 900; }
+  .ctrs.grid .ctr b { font-size: 13cqw; }
+  .ctr span { font-size: 7cqw; font-weight: 800; }
+  .ctrs.grid .ctr span { font-size: 4.6cqw; }
+  .vs { align-self: center; font-size: 4.6cqw; letter-spacing: .1em; font-weight: 900; }
+  .foot { font-size: 4cqw; font-weight: 700; }
+  .bars { display: flex; flex-direction: column; gap: 2.6cqw; }
+  .bars .row { min-width: 0; }
+  .bars .top { display: flex; justify-content: space-between; gap: 2cqw; font-size: 4cqw; font-weight: 800; margin-bottom: .8cqw; }
+  .bars .top span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .bars .track { height: 4.6cqw; border-radius: 2.3cqw; background: rgba(0, 0, 0, .18); }
+  .bars .fill { height: 100%; border-radius: 2.3cqw; background: var(--ink); }
+  .bars .fill.hot { background: var(--pop, var(--ink)); }
+
+  /* ==== slide: cover ==== */
+  .s-cover { background: linear-gradient(160deg, #FF2E93 0%, #7A1BFF 55%, #2A0E8F 100%); --ink: #fff; --pop: #C6FF3D; }
+  .s-cover .sh1 { width: 77cqw; height: 77cqw; right: -23cqw; top: 14cqw; background: #C6FF3D; border-radius: 58% 42% 61% 39% / 45% 56% 44% 55%; }
+  .s-cover .sh2 { width: 40cqw; height: 40cqw; left: -12cqw; top: 35cqw; border: 6cqw solid #00E5FF; border-radius: 50%; box-sizing: border-box; }
+  .s-cover .sh3 { width: 28cqw; height: 28cqw; left: 35cqw; top: 58cqw; background: #FFE14D; border-radius: 7cqw; transform: rotate(18deg); }
+  .s-cover { padding-top: 0; gap: 3.7cqw; }
+  .s-cover .chip { align-self: flex-start; background: #C6FF3D; color: #12001F; font-size: 3.7cqw; font-weight: 800; padding: 1.9cqw 3.3cqw; border-radius: 999px; }
+  .s-cover h1 { margin: 0; text-transform: uppercase; letter-spacing: -.03em; line-height: .95; font-weight: 900; }
+  .s-cover h1 span { display: block; font-size: 10.7cqw; }
+  .s-cover h1 span + span { font-size: 11.2cqw; color: #C6FF3D; white-space: nowrap; }
+  .s-cover .quip { font-size: 5.6cqw; font-weight: 800; line-height: 1.15; max-width: 79cqw; }
+  .s-cover .legal { font-size: 2.8cqw; font-weight: 700; opacity: .9; margin-top: 2.3cqw; }
+
+  /* ==== slide: prompts ==== */
+  .s-prompts { background: linear-gradient(165deg, #C6FF3D 0%, #2EE6A6 100%); --ink: #12001F; --pop: #C6FF3D; }
+
+  /* ==== slide: activeHours ==== */
+  .s-activeHours { background: linear-gradient(165deg, #FFE14D 0%, #FF7A1A 100%); --ink: #12001F; --pop: #FFE14D; }
+
+  /* ==== slide: peakHour ==== */
+  .s-peakHour { background: linear-gradient(165deg, #2A0E8F 0%, #7A1BFF 100%); --ink: #fff; --pop: #C6FF3D; }
+
+  /* ==== slide: longest ==== */
+  .s-longest { background: linear-gradient(165deg, #00E5FF 0%, #2A6BFF 100%); --ink: #0A0030; --pop: #00E5FF; }
+
+  /* ==== slide: busiestDay ==== */
+  .s-busiestDay { background: linear-gradient(165deg, #FF2E93 0%, #FF7A1A 100%); --ink: #fff; --pop: #FFE14D; }
+
+  /* ==== slide: tools ==== */
+  .s-tools { background: linear-gradient(165deg, #FFD60A 0%, #FF5A1F 100%); --ink: #12001F; --pop: #FFD60A; }
+
+  /* ==== slide: code ==== */
+  .s-code { background: linear-gradient(165deg, #2EE6A6 0%, #0A8F6A 100%); --ink: #031A12; --pop: #2EE6A6; }
+
+  /* ==== slide: languages ==== */
+  .s-languages { background: linear-gradient(165deg, #7A1BFF 0%, #FF2E93 100%); --ink: #fff; --pop: #C6FF3D; }
+
+  /* ==== slide: models ==== */
+  .s-models { background: linear-gradient(165deg, #FFE14D 0%, #FF2E93 100%); --ink: #1A0014; --pop: #FFE14D; }
+
+  /* ==== slide: tokens ==== */
+  .s-tokens { background: linear-gradient(165deg, #00E5FF 0%, #7A1BFF 100%); --ink: #fff; --pop: #00E5FF; }
+
+  /* ==== slide: swears ==== */
+  .s-swears { background: linear-gradient(165deg, #FF4D8D 0%, #FF9A1F 100%); --ink: #1A0014; --pop: #C6FF3D; }
+
+  /* ==== slide: interrupts ==== */
+  .s-interrupts { background: linear-gradient(165deg, #C6FF3D 0%, #00E5FF 100%); --ink: #12001F; --pop: #C6FF3D; }
+
+  /* ==== slide: archetype ==== */
+  .s-archetype { background: linear-gradient(165deg, #12001F 0%, #7A1BFF 60%, #FF2E93 100%); --ink: #fff; --pop: #C6FF3D; }
+
+  /* ==== slide: comeBackLater ==== */
+  .s-comeBackLater { background: linear-gradient(165deg, #FFD60A 0%, #FF4D8D 100%); --ink: #1A0014; --pop: #FFD60A; }
+
+  /* ==== slide: shareCard ==== */
+  .s-shareCard { background: linear-gradient(165deg, #FF2E93 0%, #2A0E8F 100%); --ink: #fff; --pop: #C6FF3D; }
+
+  /* ==== end of slide CSS ==== */
 </style>
 </head>
 <body>
-<div id="wrap"></div>
+<div id="stage"><div id="backdrop"></div><div id="col"><div id="bar"></div></div></div>
 <script type="application/json" id="stats">__STATS_JSON__</script>
 <script>
 (function () {
   var stats = JSON.parse(document.getElementById('stats').textContent);
-  // Slide 1: bare cover. Later tickets add the rest of the player.
-  var s = document.createElement('div');
-  s.className = 'slide';
-  var h = document.createElement('h1');
-  h.textContent = 'Claude Code, Unwrapped';
-  var r = document.createElement('p');
-  r.textContent = stats.range.first + ' to ' + stats.range.last;
-  var n = document.createElement('p');
-  n.textContent = 'not affiliated with Anthropic';
-  s.append(h, r, n);
-  document.getElementById('wrap').appendChild(s);
+
+  // ==== shared: text helper, formatting, Slide shell, layout builders ====
+
+  // The one way transcript- or model-derived text reaches the DOM: textContent, never innerHTML.
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = String(text);
+    return n;
+  }
+  function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
+  // 999 -> "999", 4812 -> "4.8k", 48210 -> "48k", 310000000 -> "310M", 41700000000 -> "41.7B".
+  function fmtCompact(n) {
+    var units = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'k']];
+    if (Math.abs(n) < 1000) return String(Math.round(n));
+    for (var i = 0; i < units.length; i++) {
+      if (Math.abs(n) < units[i][0]) continue;
+      var v = n / units[i][0];
+      var s = (units[i][1] === 'k' && v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
+      if (s >= 1000 && i > 0) { s = 1; i--; } // 999.96k rounds up to the next unit
+      return String(s) + units[i][1];
+    }
+  }
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function fmtDay(iso) { var p = iso.split('-'); return Number(p[2]) + ' ' + MONTHS[Number(p[1]) - 1]; }
+  // "15 Oct - 3 Dec 2026", with a year on both ends when they differ.
+  function fmtRange(r) {
+    var y1 = r.first.slice(0, 4), y2 = r.last.slice(0, 4);
+    return fmtDay(r.first) + (y1 === y2 ? '' : ' ' + y1) + ' - ' + fmtDay(r.last) + ' ' + y2;
+  }
+
+  // A Slide's root node. Its class s-<name> carries the gradient and colours (--ink, --pop) from that Slide's CSS block.
+  function slideShell(name) { var s = el('div', 'slide s-' + name); return s; }
+  function addShapes(slide, n) {
+    for (var i = 1; i <= n; i++) slide.appendChild(el('i', 'sh sh' + i));
+  }
+
+  // S2 layout: kicker, hero number, label line, optional tag, Quip.
+  function layoutHero(o) {
+    var f = document.createDocumentFragment();
+    if (o.kicker) f.appendChild(el('div', 'kicker', o.kicker));
+    f.appendChild(el('div', 'hero', o.number));
+    if (o.label) f.appendChild(el('div', 'label', o.label));
+    if (o.tag) f.appendChild(el('div', 'tag', o.tag));
+    if (o.quip) f.appendChild(el('div', 'quip', o.quip));
+    return f;
+  }
+  // S12 layout: side-by-side big counters ({value, label}); two or fewer stack with "VS", more make a 2-column grid.
+  // o.extra is an optional node (e.g. weekday bars), o.footer an optional small line.
+  function layoutCounters(o) {
+    var f = document.createDocumentFragment();
+    var grid = o.counters.length > 2;
+    if (o.kicker) f.appendChild(el('div', 'kicker', o.kicker));
+    var box = el('div', 'ctrs' + (grid ? ' grid' : ''));
+    o.counters.forEach(function (c, i) {
+      if (!grid && i > 0) box.appendChild(el('div', 'vs', 'VS'));
+      var d = el('div', 'ctr');
+      d.append(el('span', null, c.label), el('b', null, c.value));
+      box.appendChild(d);
+    });
+    f.appendChild(box);
+    if (o.extra) f.appendChild(o.extra);
+    if (o.footer) f.appendChild(el('div', 'foot', o.footer));
+    if (o.quip) f.appendChild(el('div', 'quip', o.quip));
+    return f;
+  }
+  // S7 layout: kicker, optional headline, ranked bars ({label, text, value}; the largest value fills the track), Quip.
+  // o.extra is an optional node placed beneath the bars.
+  function layoutBars(o) {
+    var f = document.createDocumentFragment();
+    if (o.kicker) f.appendChild(el('div', 'kicker', o.kicker));
+    if (o.headline) f.appendChild(el('div', 'hero', o.headline));
+    var max = Math.max.apply(null, o.rows.map(function (r) { return r.value; }).concat([0])) || 1;
+    var box = el('div', 'bars');
+    o.rows.forEach(function (r) {
+      var row = el('div', 'row');
+      var top = el('div', 'top');
+      top.append(el('span', null, r.label), el('span', null, r.text));
+      var fill = el('div', 'fill');
+      fill.style.width = Math.max(0, r.value / max * 100) + '%';
+      var track = el('div', 'track');
+      track.appendChild(fill);
+      row.append(top, track);
+      box.appendChild(row);
+    });
+    f.appendChild(box);
+    if (o.extra) f.appendChild(o.extra);
+    if (o.quip) f.appendChild(el('div', 'quip', o.quip));
+    return f;
+  }
+
+  // ==== slide: cover ====
+  function slideCover(stats) {
+    var s = slideShell('cover');
+    addShapes(s, 3);
+    var h1 = el('h1');
+    h1.append(el('span', null, 'Claude Code,'), el('span', null, 'Unwrapped'));
+    var n = stats.range.daysKept;
+    var quip = n < 30 ? 'Only ' + n + ' days survived the purge. Imagine the ones that didn’t.'
+      : n < 90 ? n + ' days your machine bothered to remember.'
+      : n + ' days. Your machine has seen things.';
+    s.append(el('div', 'chip', fmtRange(stats.range)), h1, el('div', 'quip', quip), el('div', 'legal', 'not affiliated with Anthropic'));
+    return s;
+  }
+
+  // ==== slide: prompts ====
+  function slidePrompts(stats) { return null; }
+
+  // ==== slide: activeHours ====
+  function slideActiveHours(stats) { return null; }
+
+  // ==== slide: peakHour ====
+  function slidePeakHour(stats) { return null; }
+
+  // ==== slide: longest ====
+  function slideLongest(stats) { return null; }
+
+  // ==== slide: busiestDay ====
+  function slideBusiestDay(stats) { return null; }
+
+  // ==== slide: tools ====
+  function slideTools(stats) { return null; }
+
+  // ==== slide: code ====
+  function slideCode(stats) { return null; }
+
+  // ==== slide: languages ====
+  function slideLanguages(stats) { return null; }
+
+  // ==== slide: models ====
+  function slideModels(stats) { return null; }
+
+  // ==== slide: tokens ====
+  function slideTokens(stats) { return null; }
+
+  // ==== slide: swears ====
+  function slideSwears(stats) { return null; }
+
+  // ==== slide: interrupts ====
+  function slideInterrupts(stats) { return null; }
+
+  // ==== slide: archetype ====
+  function slideArchetype(stats) { return null; }
+
+  // ==== slide: comeBackLater ====
+  function slideComeBackLater(stats) { return null; }
+
+  // ==== slide: shareCard ====
+  function slideShareCard(stats) { return null; }
+
+  // ==== end of slides ====
+
+  // ==== registry: the 15 Slides in spec order plus come-back-later ====
+  // build: stats -> DOM node, or null for an empty slot (skipped). shows: stats -> boolean.
+  // comeBackLater: true when the slot still shows for a Wrap with fewer than 3 Sessions.
+  function always() { return true; }
+  function onlyComeBackLater(stats) { return stats.comeBackLater === true; }
+  var SLIDES = [
+    { name: 'cover',         build: slideCover,         shows: always, comeBackLater: false },
+    { name: 'prompts',       build: slidePrompts,       shows: always, comeBackLater: false },
+    { name: 'activeHours',   build: slideActiveHours,   shows: always, comeBackLater: false },
+    { name: 'peakHour',      build: slidePeakHour,      shows: always, comeBackLater: false },
+    { name: 'longest',       build: slideLongest,       shows: always, comeBackLater: false },
+    { name: 'busiestDay',    build: slideBusiestDay,    shows: always, comeBackLater: false },
+    { name: 'tools',         build: slideTools,         shows: always, comeBackLater: false },
+    { name: 'code',          build: slideCode,          shows: always, comeBackLater: false },
+    { name: 'languages',     build: slideLanguages,     shows: always, comeBackLater: false },
+    { name: 'models',        build: slideModels,        shows: always, comeBackLater: false },
+    { name: 'tokens',        build: slideTokens,        shows: always, comeBackLater: false },
+    { name: 'swears',        build: slideSwears,        shows: always, comeBackLater: false },
+    { name: 'interrupts',    build: slideInterrupts,    shows: always, comeBackLater: false },
+    { name: 'archetype',     build: slideArchetype,     shows: always, comeBackLater: false },
+    { name: 'comeBackLater', build: slideComeBackLater, shows: onlyComeBackLater, comeBackLater: true },
+    { name: 'shareCard',     build: slideShareCard,     shows: always, comeBackLater: true }
+  ];
+
+  // ==== player ====
+  var cl = stats.comeBackLater === true;
+  var slides = [];
+  SLIDES.forEach(function (slot) {
+    if (cl && !slot.comeBackLater) return;
+    if (!slot.shows(stats)) return;
+    var node = slot.build(stats);
+    if (node) slides.push({ name: slot.name, node: node });
+  });
+
+  var col = document.getElementById('col');
+  var bar = document.getElementById('bar');
+  var backdrop = document.getElementById('backdrop');
+  slides.forEach(function () { bar.appendChild(document.createElement('i')); });
+  var cur = -1;
+
+  function show(i) {
+    if (!slides.length) return;
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    if (i === cur) return;
+    cur = i;
+    var s = slides[i];
+    if (col.lastChild !== bar) col.removeChild(col.lastChild);
+    col.appendChild(s.node);
+    backdrop.className = 's-' + s.name;
+    col.style.setProperty('--ink', getComputedStyle(s.node).getPropertyValue('--ink'));
+    for (var k = 0; k < bar.children.length; k++) bar.children[k].className = k <= i ? 'on' : '';
+    try { history.replaceState(null, '', '#' + (i + 1)); } catch (e) { /* file: pages may refuse */ }
+  }
+  function fromHash() {
+    var n = parseInt(location.hash.slice(1), 10);
+    show(isNaN(n) ? 0 : n - 1);
+  }
+
+  // A tap on a button or a tap-to-reveal element (data-reveal) acts on that element and never navigates.
+  var INTERACTIVE = 'button, a, [data-reveal]';
+  col.addEventListener('click', function (e) {
+    if (e.target.closest(INTERACTIVE)) return;
+    var r = col.getBoundingClientRect();
+    show(e.clientX < r.left + r.width / 2 ? cur - 1 : cur + 1);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight') show(cur + 1);
+    else if (e.key === 'ArrowLeft') show(cur - 1);
+    else if (e.key === ' ' && !(e.target.closest && e.target.closest(INTERACTIVE))) { e.preventDefault(); show(cur + 1); }
+  });
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
 })();
 </script>
 </body>
