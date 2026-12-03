@@ -8,7 +8,7 @@
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § UI table rows 2-6 and the layout mapping beneath it; § Stats shape. Canvas artboards S2, Mobile, S4: https://claude.ai/artifact/RcqUJhho2nmv862s5tYH4S
 
-**Test seam:** none automated. View the test-only sample render from 01 in a browser (`playwright-cli` screenshots at 1440x900).
+**Test seam:** none automated. View the test-only sample render from 01 in headless Chrome (`google-chrome --headless=new --window-size=1440,900 --screenshot=<png> <file>#<n>`; `playwright-cli` is not installed on this machine).
 
 - [ ] Slide 2 (S2 layout), 3 (S2 layout), 4 (S4: big peak hour plus a 7x24 heatmap), 5 (S12 layout: longest Session vs streak), 6 (S2 layout), registered in order in the 03 player.
 - [ ] 2-3 Quip variants per Slide, picked by the stat's value. Spicy and profane, specific to the number.

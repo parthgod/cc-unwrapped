@@ -124,7 +124,7 @@ type Stats = {
 
 ### Browser side
 
-- Slide player: one Slide visible at a time. Right-half tap, click, right arrow and space go forward; left-half tap and left arrow go back. A tap on an interactive element (a blurred project name, a Download button) acts on that element only and never navigates. No auto-advance. The progress bar has one segment per Slide in this Wrap. Slides whose data is missing are left out: the Roast Slide body without a Roast, and the PR stat when the count is 0.
+- Slide player: one Slide visible at a time. Right-half tap, click, right arrow and space go forward; left-half tap and left arrow go back. A tap on an interactive element (a blurred project name, a Download button) acts on that element only and never navigates. No auto-advance. Opening the page with `#<n>` starts on Slide n (used for screenshots). The progress bar has one segment per Slide in this Wrap. Slides whose data is missing are left out: the Roast Slide body without a Roast, and the PR stat when the count is 0.
 - Card renderer: draws the Share Card on a `<canvas>` at 1080x1920 and 1080x1080 from `archetype`, `cardLine` and aggregate numbers only. Its "top tool" is the top built-in tool (MCP tools are skipped, since a server name can be internal), and downloads it via `toBlob` and an `a[download]` link (`cc-unwrapped-9x16.png`, `cc-unwrapped-1x1.png`). System font stack only, so it works offline.
 - Every transcript-derived or model-derived string (project names, Roast, longest-Prompt figure label) is set with `textContent`.
 

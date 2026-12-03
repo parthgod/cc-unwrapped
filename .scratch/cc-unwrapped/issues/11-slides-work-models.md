@@ -8,7 +8,7 @@
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § UI table rows 7-11 and the layout mapping; § Browser side (tap rule, `textContent`); § Stats shape. Canvas artboards S7, S11: https://claude.ai/artifact/RcqUJhho2nmv862s5tYH4S
 
-**Test seam:** none automated. View the test-only sample render from 01 in a browser (`playwright-cli` screenshots at 1440x900).
+**Test seam:** none automated. View the test-only sample render from 01 in headless Chrome (`google-chrome --headless=new --window-size=1440,900 --screenshot=<png> <file>#<n>`; `playwright-cli` is not installed on this machine).
 
 - [ ] Slide 7 (S7 ranked bars), 8 (S12 layout: added vs removed, PR count beneath, PR stat hidden when 0), 9 (S7 layout: language bars; top projects as a blurred list, each name revealed on tap without navigating, ellipsised at one line), 10 (S7 layout: models), 11 (S11: tokens, cache hit rate, API-price equivalent with "at API list prices as of <date>" and the unpriced-models note when non-zero).
 - [ ] Project names render through the shared `textContent` helper.
