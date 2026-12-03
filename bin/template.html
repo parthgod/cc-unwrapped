@@ -473,7 +473,7 @@
   }
 
   // ==== slide: tokens ====
-  function fmtAsOf(iso) { var p = iso.split('-'); return Number(p[2]) + '-' + MONTHS[Number(p[1]) - 1] + '-' + p[0]; }
+  function fmtAsOf(iso) { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso; var p = iso.split('-'); return Number(p[2]) + '-' + MONTHS[Number(p[1]) - 1] + '-' + p[0]; }
   function slideTokens(stats) {
     var t = stats.tokens, c = stats.apiCost, rate = Math.round(t.cacheHitRate * 100);
     var quip = t.cacheRead < 1e9 ? fmtCompact(t.cacheRead) + ' tokens read from cache. Claude has barely met your codebase, and it’s still not impressed.'
