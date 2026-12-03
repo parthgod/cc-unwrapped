@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 (the player and its slots).
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § UI table rows 12-14, the layout mapping, and "States" rows Under 3 Sessions, Roast off or failed, Long data; § Stats shape. Canvas artboards S12, S14, Empty: https://claude.ai/artifact/RcqUJhho2nmv862s5tYH4S
 
@@ -15,3 +15,7 @@
 - [ ] Long data: a 40-char Archetype and a 4-line, 400-char Roast fit the column.
 - [ ] 2-3 Quip variants for slides 12 and 13, picked by value. Spicy and profane.
 - [ ] Screenshots of slides 12, 14 and the come-back-later Slide match their artboards; departures are listed in the report.
+
+## Resolution
+
+Slides 12, 13, 14 and the come-back-later slot are built in bin/template.html (27ce83f); screenshots in the cache shots/14 directory.
