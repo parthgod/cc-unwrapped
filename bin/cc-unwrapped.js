@@ -2,10 +2,10 @@
 // cc-unwrapped: the whole node side in one file. Sections: reader, aggregator, roaster, page builder, CLI.
 // Later tickets add one top-level function per stat group (aggregator) and per Slide (template side).
 import { parseArgs } from 'node:util';
-import { createReadStream, readdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { homedir, tmpdir, userInfo } from 'node:os';
+import { join, basename } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
 // ---------------------------------------------------------------------------------------------
@@ -28,7 +28,9 @@ function discoverTranscripts(projectsDir) {
       }
     }
   }
-  return files;
+  // Oldest first, so a uuid repeated in a resumed Session's file is kept from the earliest file.
+  for (const f of files) f.mtimeMs = statSync(f.path, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+  return files.sort((a, b) => a.mtimeMs - b.mtimeMs);
 }
 
 const READ_TYPES = new Set(['user', 'assistant', 'pr-link']);
@@ -39,14 +41,16 @@ async function readTranscripts(files, onRecord, skipped, onProgress) {
   let done = 0;
   for (const file of files) {
     const rl = createInterface({ input: createReadStream(file.path, { encoding: 'utf8' }), crlfDelay: Infinity });
-    for await (const line of rl) {
-      if (!line.trim()) continue;
-      let rec;
-      try { rec = JSON.parse(line); } catch { skipped.lines++; continue; }
-      if (rec === null || typeof rec !== 'object' || Array.isArray(rec)) { skipped.lines++; continue; }
-      if (!READ_TYPES.has(rec.type)) continue;
-      try { onRecord(rec, file); } catch { skipped.records++; }
-    }
+    try {
+      for await (const line of rl) {
+        if (!line.trim()) continue;
+        let rec;
+        try { rec = JSON.parse(line); } catch { skipped.lines++; continue; }
+        if (rec === null || typeof rec !== 'object' || Array.isArray(rec)) { skipped.lines++; continue; }
+        if (!READ_TYPES.has(rec.type)) continue;
+        try { onRecord(rec, file); } catch { skipped.records++; }
+      }
+    } catch { skipped.records++; } // an unreadable or vanished file counts once, as a record
     onProgress(++done, files.length);
   }
 }
@@ -158,7 +162,7 @@ function classifyRecord(rec, file, seen) {
 function makeAggregator(stats) {
   const seen = new Set();
   const promptSessions = new Set();
-  const st = { time: {}, work: {}, models: {}, words: {}, roast: { snippets: [], projectNames: new Set() } };
+  const st = { time: {}, work: {}, models: {}, words: {}, roast: { snippets: [], cwds: new Map() } };
   const groups = (c) => { statTime(stats, c, st.time); statWork(stats, c, st.work); statModels(stats, c, st.models); statWords(stats, c, st.words); collectRoastMaterial(c, st.roast); };
   return {
     add(rec, file) {
@@ -177,7 +181,7 @@ function makeAggregator(stats) {
       groups(null);
     },
     // Snippets and every project name stay out of stats, so they can never reach the page.
-    roastMaterial: () => ({ snippets: topSnippets(st.roast.snippets), projectNames: [...st.roast.projectNames] }),
+    roastMaterial: () => ({ snippets: topSnippets(st.roast.snippets), projectNames: [...new Set([...st.roast.cwds.values()].map(projectName).filter(Boolean))] }),
   };
 }
 
@@ -253,6 +257,9 @@ const topShares = (map, n = 5) => {
     .map(([name, v]) => ({ name, share: Math.round((v / total) * 1000) / 1000 }));
 };
 
+// The last folder of a Session's first cwd; '' when there is none.
+const projectName = (cwd) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? '';
+
 const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
 
 // st.tools, st.langs: name -> count; st.prs: prUrl set; st.cwd, st.prompts: Session path -> cwd, Prompt count.
@@ -290,7 +297,7 @@ function statWork(stats, c, st) {
   stats.prs = st.prs.size;
   const byName = new Map();
   for (const [session, n] of st.prompts) {
-    const name = (st.cwd.get(session) ?? '').split(/[\\/]/).filter(Boolean).pop();
+    const name = projectName(st.cwd.get(session) ?? '');
     if (name) byName.set(name, (byName.get(name) ?? 0) + n);
   }
   stats.projects = [...byName].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 5).map(([name, prompts]) => ({ name, prompts }));
@@ -322,7 +329,8 @@ const PRICES = new Map(Object.entries({
 const num = (x) => (Number.isFinite(x) ? x : 0);
 
 // st.seen: message.id set; st.by: model id -> { n, input, output, read, w5, w1h }. The first record seen
-// for a message.id supplies its model and usage. Model <synthetic> is excluded.
+// for a message.id supplies its model and usage. Model <synthetic> is excluded. stats.models holds families
+// (Opus, Sonnet, Haiku, Other); pricing and unpricedModels keep the raw ids.
 function statModels(stats, c, st) {
   if (c) {
     st.seen ??= new Set(); st.by ??= new Map();
@@ -344,7 +352,7 @@ function statModels(stats, c, st) {
   const round3 = (x) => Math.round(x * 1000) / 1000;
   const all = [...st.by];
   const total = all.reduce((a, [, e]) => a + e.n, 0);
-  stats.models = all.map(([name, e]) => ({ name, share: round3(e.n / total) }))
+  stats.models = mergeShares(all.map(([name, e]) => ({ name, share: e.n / total })), modelFamily)
     .sort((a, b) => b.share - a.share || (a.name < b.name ? -1 : 1));
   const t = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheHitRate: 0 };
   let usd = 0, unpriced = 0;
@@ -387,8 +395,7 @@ function statWords(stats, c, st) {
     const n = countMatches(SWEARS[k], text);
     if (n) { stats.words.swears[k] = (stats.words.swears[k] ?? 0) + n; swears += n; }
   }
-  const t = Date.parse(c.rec.timestamp);
-  if (!Number.isNaN(t)) stats.words.swearsByWeekday[(new Date(t).getDay() + 6) % 7] += swears;
+  stats.words.swearsByWeekday[(new Date(c.rec.timestamp).getDay() + 6) % 7] += swears;
   stats.longestPromptChars = Math.max(stats.longestPromptChars, c.text.length);
 }
 
@@ -451,28 +458,28 @@ function scorePrompt(text) {
 const bySpice = (a, b) => b.score - a.score || a.i - b.i;
 const topSnippets = (list) => list.sort(bySpice).slice(0, SNIPPETS).map((s) => s.text);
 
-// Not a stat group: it writes only to its own st (Snippets as a running top list, and every Session's project
-// name for the call-1 output check), never to stats.
+// Not a stat group: it writes only to its own st (Snippets as a running top list, and each Session's first
+// cwd for the call-1 output check), never to stats.
 function collectRoastMaterial(c, st) {
   if (!c) return;
-  if (c.session && typeof c.rec.cwd === 'string') {
-    const name = c.rec.cwd.split(/[\\/]/).filter(Boolean).pop();
-    if (name) st.projectNames.add(name);
-  }
+  if (c.session && !st.cwds.has(c.session) && typeof c.rec.cwd === 'string') st.cwds.set(c.session, c.rec.cwd);
   if (!c.isPrompt) return;
   st.n = (st.n ?? 0) + 1;
   st.snippets.push({ score: scorePrompt(c.text), i: st.n, text: c.text.replace(/\s+/g, ' ').trim().slice(0, SNIPPET_CHARS) });
   if (st.snippets.length >= 10 * SNIPPETS) st.snippets = st.snippets.sort(bySpice).slice(0, SNIPPETS);
 }
 
-// Roast input: an allowlist of named fields, never "stats minus X". Numbers, tool names with every
-// `MCP: <server>` as MCP, model families (raw ids can be proxy aliases), and the fixed word keys.
+// Roast input: an allowlist of named fields, never "stats minus X". Numbers, built-in tool names (every
+// `MCP: <server>` as MCP, anything else as Other), model families (raw ids can be proxy aliases), and the fixed word keys.
 const modelFamily = (id) => (/opus/i.test(id) ? 'Opus' : /sonnet/i.test(id) ? 'Sonnet' : /haiku/i.test(id) ? 'Haiku' : 'Other');
 function mergeShares(list, nameOf) {
   const m = new Map();
   for (const { name, share } of list) m.set(nameOf(name), (m.get(nameOf(name)) ?? 0) + share);
   return [...m].map(([name, share]) => ({ name, share: Math.round(share * 1000) / 1000 }));
 }
+const BUILTIN_TOOLS = new Set(['Bash', 'Read', 'Edit', 'Write', 'MultiEdit', 'Glob', 'Grep', 'LS', 'WebFetch', 'WebSearch', 'Task', 'Agent',
+  'TodoWrite', 'NotebookEdit', 'NotebookRead', 'BashOutput', 'KillShell', 'ExitPlanMode', 'Skill', 'SlashCommand']);
+const builtinTool = (n) => (BUILTIN_TOOLS.has(n) ? n : 'Other');
 const pick = (obj, keys) => Object.fromEntries(keys.map((k) => [k, obj[k]]));
 
 function roastInput(s) {
@@ -483,8 +490,8 @@ function roastInput(s) {
     busiestDayPrompts: s.busiestDay.prompts,
     linesAdded: s.lines.added,
     linesRemoved: s.lines.removed,
-    tools: mergeShares(s.tools, (n) => (n.startsWith('MCP: ') ? 'MCP' : n)),
-    models: mergeShares(s.models, modelFamily),
+    tools: mergeShares(s.tools, (n) => (n.startsWith('MCP: ') ? 'MCP' : builtinTool(n))),
+    models: s.models,
     tokens: pick(s.tokens, ['input', 'output', 'cacheRead', 'cacheWrite', 'cacheHitRate']),
     apiCostUsd: s.apiCost.usd,
     words: {
@@ -502,7 +509,7 @@ const WRITER = 'You are a savage, foul-mouthed comedy writer for "Claude Code Un
   + 'developer\'s Claude Code usage. You are not a coding assistant: use no tools and ask no questions. The user message is JSON '
   + 'of aggregate usage stats: counts, hours, peakHour (0-23, local time), tool and model shares (0-1), token totals, '
   + 'apiCostUsd, word counts, and swearsByWeekday (Monday first). Profanity is welcome. Never use real names of people, '
-  + 'companies, products or projects. Count characters silently before you answer: the reply is exactly one JSON object, '
+  + 'companies, products or projects. Money is in US dollars, written with $. Count characters silently before you answer: the reply is exactly one JSON object, '
   + 'sent once, with nothing before or after it and no corrected second version.';
 const ARCHETYPE_PROMPT = `${WRITER}
 Write their persona title and a one-line roast for their share card.
@@ -519,33 +526,46 @@ Reply with only this JSON object, no other text: {"roast": "..."}`;
 function askClaude(system, input) {
   const cwd = mkdtempSync(join(tmpdir(), 'cc-unwrapped-'));
   try {
+    // A child started inside a Claude Code session would add a session-naming request carrying call 2's stdin.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'CLAUDECODE' && !k.startsWith('CLAUDE_CODE_')));
     const r = spawnSync(process.env.CC_UNWRAPPED_CLAUDE || 'claude',
       ['-p', '--safe-mode', '--output-format', 'json', '--tools', '', '--no-session-persistence', '--model', 'sonnet', '--system-prompt', system],
-      { cwd, input: JSON.stringify(input), encoding: 'utf8', timeout: ROAST_TIMEOUT_MS, maxBuffer: 1 << 20, windowsHide: true });
-    if (r.error?.code === 'ENOENT') throw new Error('claude is not installed');
+      { cwd, env, input: JSON.stringify(input), encoding: 'utf8', timeout: ROAST_TIMEOUT_MS, maxBuffer: 1 << 20, windowsHide: true });
+    if (r.error?.code === 'ENOENT') throw Object.assign(new Error('claude is not installed'), { notInstalled: true });
     if (r.error?.code === 'ETIMEDOUT') throw new Error(`claude timed out after ${ROAST_TIMEOUT_MS / 1000}s`);
     if (r.error) throw new Error(`claude failed to start (${r.error.code ?? r.error.message})`);
-    if (r.status !== 0) throw new Error(`claude exited with code ${r.status ?? r.signal}; update Claude Code (versions without --safe-mode reject it)`);
+    if (r.status !== 0) {
+      const tail = (r.stderr ?? '').trim().split('\n').pop().trim().slice(0, 160);
+      throw new Error(`claude exited with code ${r.status ?? r.signal}${tail ? `: ${tail}` : ''}`);
+    }
     let out;
     try {
       const { result } = JSON.parse(r.stdout);
       out = JSON.parse(result.slice(result.indexOf('{'), result.lastIndexOf('}') + 1));
     } catch { throw new Error('invalid output (no JSON object in the reply)'); }
-    if (out === null || typeof out !== 'object') throw new Error('invalid output (no JSON object in the reply)');
     return out;
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
 }
 
-// Model output crosses a trust boundary: types, lengths, and no project name in what can reach the Share Card.
+// Whole-word, case-insensitive match of any name of 3+ chars ("app" must not match "happy").
+const mentions = (text, names) => names.some((n) => n.length >= 3
+  && new RegExp(`(?<![\\p{L}\\p{N}_])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'iu').test(text));
+// Claude Code still passes the account email to call 1, so the OS user and home folder names are rejected too.
+const identityNames = () => { try { return [userInfo().username, basename(homedir())]; } catch { return [basename(homedir())]; } };
+
+// Model output crosses a trust boundary: types, lengths, and no project name, user name, email or currency
+// sign in what can reach the Share Card.
 function checkArchetype(out, projectNames) {
   if (typeof out.archetype !== 'string' || typeof out.cardLine !== 'string') throw new Error('invalid output (no archetype or cardLine string)');
   const title = out.archetype.trim().toUpperCase(), cardLine = out.cardLine.trim();
   if (!title || title.length > 40) throw new Error(`invalid output (Archetype ${title.length} chars)`);
   if (!cardLine || cardLine.length > 90) throw new Error(`invalid output (Card Line ${cardLine.length} chars)`);
-  const said = `${title}\n${cardLine}`.toLowerCase();
-  if (projectNames.some((n) => n.length >= 3 && said.includes(n.toLowerCase()))) throw new Error('the reply contains a project name');
+  const said = `${title}\n${cardLine}`;
+  if (/[@₹€£¥]/.test(said)) throw new Error('the reply contains an email or currency sign');
+  if (mentions(said, identityNames())) throw new Error('the reply contains a user or folder name');
+  if (mentions(said, projectNames)) throw new Error('the reply contains a project name');
   return { title, cardLine, source: 'claude' };
 }
 
@@ -562,7 +582,10 @@ function roastWrap(stats, { snippets, projectNames }) {
   const input = roastInput(stats);
   console.error(ROAST_NOTICE);
   try { stats.archetype = checkArchetype(askClaude(ARCHETYPE_PROMPT, input), projectNames); }
-  catch (e) { console.error(`Archetype: ${e.message}; using the Fallback Archetype.`); }
+  catch (e) {
+    console.error(`Archetype: ${e.message}; using the Fallback Archetype.`);
+    if (e.notInstalled) return; // one reason line; call 2 would fail the same way
+  }
   try { stats.roast = checkRoast(askClaude(ROAST_PROMPT, { ...input, snippets })); }
   catch (e) { console.error(`Roast: ${e.message}; the Wrap goes without one.`); }
 }
@@ -572,8 +595,10 @@ function roastWrap(stats, { snippets, projectNames }) {
 // ---------------------------------------------------------------------------------------------
 
 // The only input to the Share Card: an allowlist of named fields. MCP tools are skipped (a server name can be
-// internal); stats.tools is the top 5, so '-' when it holds no built-in tool. models is sorted by share.
+// internal); stats.tools is the top 5, so '-' when it holds no non-MCP tool, and a name outside the built-in list is
+// Other. models holds families sorted by share.
 function buildCard(s) {
+  const tool = s.tools.find((t) => !t.name.startsWith('MCP: '))?.name;
   return {
     year: Number(s.range.last.slice(0, 4)) || 0,
     archetype: s.archetype.title,
@@ -581,8 +606,8 @@ function buildCard(s) {
     prompts: s.prompts,
     activeHours: s.activeHours,
     peakHour: s.peakHour,
-    topTool: s.tools.find((t) => !t.name.startsWith('MCP: '))?.name ?? '-',
-    topModel: modelFamily(s.models[0]?.name ?? ''),
+    topTool: tool ? builtinTool(tool) : '-',
+    topModel: s.models[0]?.name ?? 'Other',
     linesAdded: s.lines.added,
     linesRemoved: s.lines.removed,
   };
@@ -592,7 +617,7 @@ function buildCard(s) {
 // Page builder (pipeline stage 6)
 // ---------------------------------------------------------------------------------------------
 
-// Every "<" in the JSON becomes < so no transcript or model string can close the script tag.
+// Every "<" in the JSON becomes \u003c so no transcript or model string can close the script tag.
 function buildPage(stats) {
   const template = readFileSync(new URL('./template.html', import.meta.url), 'utf8');
   const json = JSON.stringify(stats).replace(/</g, '\\u003c');
@@ -653,17 +678,15 @@ async function main() {
   agg.finish();
   stats.archetype = { ...fallbackArchetype(stats), source: 'fallback' };
   stats.roast = null;
+  if (tty) process.stderr.write('\n');
   if (values['no-roast']) console.error('Roast off (--no-roast): using the Fallback Archetype.');
-  else {
-    if (tty) process.stderr.write('\n');
-    roastWrap(stats, agg.roastMaterial());
-  }
+  else roastWrap(stats, agg.roastMaterial());
 
   stats.card = buildCard(stats);
 
   writeFileSync(values.out, buildPage(stats));
   const secs = ((Date.now() - started) / 1000).toFixed(1);
-  console.log(`${tty ? '\r' : ''}Done: ${fmt(files.length)} files in ${secs}s, skipped ${fmt(stats.skipped.lines)} lines. Wrote ${values.out}`);
+  console.log(`${tty ? '\r' : ''}Done: ${fmt(files.length)} files in ${secs}s, skipped ${fmt(stats.skipped.lines + stats.skipped.records)} lines. Wrote ${values.out}`);
   if (!values['no-open']) openFile(values.out);
 }
 

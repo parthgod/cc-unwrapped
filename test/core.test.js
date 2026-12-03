@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, utimesSync, chmodSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { run, fixture, BIN } from './helpers.js';
 
 test('range in the embedded JSON matches the fixture, in local dates', () => {
@@ -10,9 +12,9 @@ test('range in the embedded JSON matches the fixture, in local dates', () => {
   assert.deepEqual(r.stats.range, { first: '2026-11-04', last: '2026-11-06', daysKept: 3 });
 });
 
-test('done line reports skipped lines for a fixture with one malformed line', () => {
+test('done line counts malformed lines plus drifted records', () => {
   const r = run(fixture('core'));
-  assert.match(r.stdout, /Done: 5 files in \d+\.\ds, skipped 1 lines/);
+  assert.match(r.stdout, /Done: 5 files in \d+\.\ds, skipped 2 lines/);
   assert.equal(r.stats.skipped.lines, 1);
 });
 
@@ -76,4 +78,32 @@ test('fewer than 3 Sessions sets comeBackLater', () => {
   const { stats } = run(fixture('two-sessions'));
   assert.equal(stats.sessions, 2);
   assert.equal(stats.comeBackLater, true);
+});
+
+// Throwaway projects dir: files = [name, jsonl lines, mtime seconds].
+function tmpProjects(files) {
+  const dir = mkdtempSync(join(tmpdir(), 'ccu-proj-'));
+  mkdirSync(join(dir, '-home-synth-app'));
+  for (const [name, lines, mtime] of files) {
+    const f = join(dir, '-home-synth-app', name);
+    writeFileSync(f, lines.join('\n') + '\n');
+    utimesSync(f, mtime, mtime);
+  }
+  return dir;
+}
+const prompt = (uuid, ts, session) => JSON.stringify({ type: 'user', uuid, timestamp: ts, sessionId: session, cwd: '/home/synth/app', message: { role: 'user', content: 'hello there' } });
+
+test('a repeated uuid keeps the copy from the older file, whatever the file names sort like', () => {
+  // a.jsonl is newer and sorts first by name; b.jsonl is older, so its record (2-Nov) is the one kept.
+  const dir = tmpProjects([['a.jsonl', [prompt('dup', '2026-11-10T05:00:00.000Z', 'a')], 2000], ['b.jsonl', [prompt('dup', '2026-11-02T05:00:00.000Z', 'b')], 1000]]);
+  assert.equal(run(dir).stats.busiestDay.date, '2026-11-02');
+});
+
+test('an unreadable file is skipped and counted, and the rest of the Wrap is written', { skip: process.getuid?.() === 0 }, () => {
+  const dir = tmpProjects([['ok.jsonl', [prompt('u1', '2026-11-02T05:00:00.000Z', 'ok')], 1000], ['locked.jsonl', [prompt('u2', '2026-11-03T05:00:00.000Z', 'locked')], 2000]]);
+  chmodSync(join(dir, '-home-synth-app', 'locked.jsonl'), 0o000);
+  const { status, stats } = run(dir);
+  assert.equal(status, 0);
+  assert.equal(stats.prompts, 1);
+  assert.equal(stats.skipped.records, 1);
 });

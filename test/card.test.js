@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,4 +40,13 @@ test('card holds no project name, Snippet, Roast text or MCP server name', () =>
   const card = JSON.stringify(stats.card).toLowerCase();
   const leaks = ['orchard', 'kiln', 'zorblax', 'claude-', 'gizmo', 'sprocket', 'lattice', ...stats.roast.toLowerCase().split('\n')];
   for (const leak of leaks) assert.ok(!card.includes(leak), leak);
+});
+
+test('a tool name outside the built-in list becomes Other on the card and in call 1', () => {
+  const env = withFake();
+  const { stats } = run(fixture('card-odd'), [], env);
+  assert.equal(stats.card.topTool, 'Other');
+  const input = readFileSync(join(env.FAKE_CLAUDE_DIR, 'call-1.json'), 'utf8');
+  assert.ok(!input.includes('Zorp9Tool'));
+  assert.deepEqual(JSON.parse(JSON.parse(input).stdin).tools.map((t) => t.name).sort(), ['Bash', 'Other']);
 });

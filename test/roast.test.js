@@ -66,7 +66,7 @@ test('--no-roast makes no call and uses the Fallback Archetype', () => {
 });
 
 test('non-zero exit, invalid JSON, an over-length Archetype or a missing claude each fall back and still write a Wrap', () => {
-  const cases = [['exit', /exited with code 1.*update Claude Code/i], ['invalid', /invalid output/], ['long-archetype', /invalid output/]];
+  const cases = [['exit', /exited with code 1: error: unknown option --safe-mode/i], ['invalid', /invalid output/], ['long-archetype', /invalid output/]];
   for (const [mode, reason] of cases) {
     const { status, stats, text } = roast(mode);
     assert.equal(status, 0, text);
@@ -77,7 +77,7 @@ test('non-zero exit, invalid JSON, an over-length Archetype or a missing claude 
   assert.equal(missing.status, 0);
   assert.equal(missing.stats.archetype.source, 'fallback');
   assert.equal(missing.stats.roast, null);
-  assert.match(missing.text, /not installed/);
+  assert.equal(missing.text.match(/not installed/g).length, 1, 'one reason line, call 2 is skipped');
 });
 
 test('a Card Line repeating a project name gives the Fallback Archetype; the Roast still lands', () => {
@@ -97,4 +97,26 @@ test('call 2 failing alone keeps the model-written Archetype with no Roast', () 
   const { stats } = roast('call2-exit');
   assert.equal(stats.archetype.source, 'claude');
   assert.equal(stats.roast, null);
+});
+
+test('a Card Line holding @, a currency sign or the OS username gives the Fallback Archetype', () => {
+  for (const mode of ['at-sign', 'rupee', 'username']) {
+    const { stats, text } = roast(mode);
+    assert.equal(stats.archetype.source, 'fallback', mode);
+    assert.equal(stats.roast, FAKE_ROAST, mode);
+    assert.match(text, /Archetype: the reply contains/, mode);
+  }
+});
+
+test('project names match whole words: a project called app does not reject "Happy"', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ccu-fake-'));
+  const { stats } = run(fixture('models'), [], { CC_UNWRAPPED_CLAUDE: FAKE, FAKE_CLAUDE_DIR: dir, FAKE_CLAUDE_MODE: 'happy' });
+  assert.deepEqual(stats.archetype, { title: 'THE CAPS-LOCK POET', cardLine: 'Happy with 25 Prompts', source: 'claude' });
+});
+
+test('the claude child gets no CLAUDECODE or CLAUDE_CODE_* variables', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ccu-fake-'));
+  run(fixture('roast'), [], { CC_UNWRAPPED_CLAUDE: FAKE, FAKE_CLAUDE_DIR: dir, CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli' });
+  const [c1, c2] = readdirSync(dir).sort().map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
+  assert.deepEqual([c1.claudeEnv, c2.claudeEnv], [[], []]);
 });

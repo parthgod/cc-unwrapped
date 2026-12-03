@@ -12,10 +12,10 @@ test('token totals count each message.id once within and across files, Subagent 
   assert.deepEqual({ ...tokens, cacheHitRate: 0 }, { input: 750000, output: 275000, cacheRead: 1000000, cacheWrite: 500000, cacheHitRate: 0 });
 });
 
-test('model shares exclude <synthetic> and are 0-1 fractions of assistant messages', () => {
+test('model shares are families, exclude <synthetic> and are 0-1 fractions of assistant messages', () => {
   const { models } = run(fixture('models')).stats;
   assert.deepEqual(models, [
-    { name: 'claude-opus-5-5', share: 0.5 }, { name: 'claude-sonnet-5-5', share: 0.25 }, { name: 'mystery-model-9', share: 0.25 },
+    { name: 'Opus', share: 0.5 }, { name: 'Other', share: 0.25 }, { name: 'Sonnet', share: 0.25 },
   ]);
 });
 
