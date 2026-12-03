@@ -471,7 +471,10 @@ function collectRoastMaterial(c, st) {
 
 // Roast input: an allowlist of named fields, never "stats minus X". Numbers, built-in tool names (every
 // `MCP: <server>` as MCP, anything else as Other), model families (raw ids can be proxy aliases), and the fixed word keys.
-const modelFamily = (id) => (/opus/i.test(id) ? 'Opus' : /sonnet/i.test(id) ? 'Sonnet' : /haiku/i.test(id) ? 'Haiku' : 'Other');
+const modelFamily = (id) => {
+  const f = /opus|sonnet|haiku|fable|mythos/i.exec(id)?.[0].toLowerCase();
+  return f ? f[0].toUpperCase() + f.slice(1) : 'Other';
+};
 function mergeShares(list, nameOf) {
   const m = new Map();
   for (const { name, share } of list) m.set(nameOf(name), (m.get(nameOf(name)) ?? 0) + share);
@@ -527,7 +530,9 @@ function askClaude(system, input) {
   const cwd = mkdtempSync(join(tmpdir(), 'cc-unwrapped-'));
   try {
     // A child started inside a Claude Code session would add a session-naming request carrying call 2's stdin.
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'CLAUDECODE' && !k.startsWith('CLAUDE_CODE_')));
+    // Auth and provider variables stay, or env-authenticated users would always fall back.
+    const keep = /^CLAUDE_CODE_(OAUTH_TOKEN|USE_BEDROCK|USE_VERTEX|USE_FOUNDRY)$/;
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => keep.test(k) || (k !== 'CLAUDECODE' && !k.startsWith('CLAUDE_CODE_'))));
     const r = spawnSync(process.env.CC_UNWRAPPED_CLAUDE || 'claude',
       ['-p', '--safe-mode', '--output-format', 'json', '--tools', '', '--no-session-persistence', '--model', 'sonnet', '--system-prompt', system],
       { cwd, env, input: JSON.stringify(input), encoding: 'utf8', timeout: ROAST_TIMEOUT_MS, maxBuffer: 1 << 20, windowsHide: true });

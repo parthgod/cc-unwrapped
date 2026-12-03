@@ -114,9 +114,9 @@ test('project names match whole words: a project called app does not reject "Hap
   assert.deepEqual(stats.archetype, { title: 'THE CAPS-LOCK POET', cardLine: 'Happy with 25 Prompts', source: 'claude' });
 });
 
-test('the claude child gets no CLAUDECODE or CLAUDE_CODE_* variables', () => {
+test('the claude child gets no CLAUDECODE or CLAUDE_CODE_* variables except auth and provider ones', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ccu-fake-'));
-  run(fixture('roast'), [], { CC_UNWRAPPED_CLAUDE: FAKE, FAKE_CLAUDE_DIR: dir, CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli' });
+  run(fixture('roast'), [], { CC_UNWRAPPED_CLAUDE: FAKE, FAKE_CLAUDE_DIR: dir, CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_CODE_OAUTH_TOKEN: 'synthetic' });
   const [c1, c2] = readdirSync(dir).sort().map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
-  assert.deepEqual([c1.claudeEnv, c2.claudeEnv], [[], []]);
+  assert.deepEqual([c1.claudeEnv, c2.claudeEnv], [['CLAUDE_CODE_OAUTH_TOKEN'], ['CLAUDE_CODE_OAUTH_TOKEN']]);
 });

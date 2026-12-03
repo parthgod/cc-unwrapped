@@ -50,3 +50,7 @@ test('a tool name outside the built-in list becomes Other on the card and in cal
   assert.ok(!input.includes('Zorp9Tool'));
   assert.deepEqual(JSON.parse(JSON.parse(input).stdin).tools.map((t) => t.name).sort(), ['Bash', 'Other']);
 });
+
+test('a Fable model id counts as the Fable family on the card', () => {
+  assert.equal(run(fixture('card-odd'), ['--no-roast']).stats.card.topModel, 'Fable');
+});
