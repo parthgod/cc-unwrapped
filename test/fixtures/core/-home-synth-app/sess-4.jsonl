@@ -1,0 +1,2 @@
+{"type":"user","uuid":"u-ws","timestamp":"2026-11-04T06:00:00.000Z","sessionId":"sess-1","cwd":"/home/synth/app","message":{"role":"user","content":"   fix the bug"}}
+{"type":"user","uuid":"u-rej","timestamp":"2026-11-04T06:05:00.000Z","sessionId":"sess-1","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","is_error":true,"content":"The user doesn't want to proceed with this tool use. The tool use was rejected."}]}}
