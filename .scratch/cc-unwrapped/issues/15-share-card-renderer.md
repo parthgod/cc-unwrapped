@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 (the player and the Share Card slot).
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § Browser side (Card renderer bullet); § Stats shape field `card`; § UI table row 15, "Share Card" paragraph, "Copy that's fixed". Canvas artboards S15, Card916, Card11: https://claude.ai/artifact/RcqUJhho2nmv862s5tYH4S
 
@@ -15,3 +15,7 @@
 - [ ] Slide 15 shows the 9:16 card preview (the same canvas, scaled), the two buttons, and "PNG saved on your machine. Nothing is uploaded." Downloads use `toBlob` and an `a[download]` link named `cc-unwrapped-9x16.png` and `cc-unwrapped-1x1.png`. Button taps never navigate.
 - [ ] Long data: a 40-char Archetype and a 90-char Card Line wrap inside the card.
 - [ ] The rendered cards match the Card916 and Card11 artboards, with departures listed in the report.
+
+## Resolution
+
+Slide 15 previews the 9:16 Share Card and downloads both PNGs from a canvas renderer that reads `stats.card` alone; test/cards.js renders both cards for screenshots.
