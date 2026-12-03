@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 (the player and its slots).
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Spec:** `.scratch/cc-unwrapped/spec.md` § UI table rows 7, 8, 10, 11 and the layout mapping; § Browser side (tap rule, `textContent`); § Stats shape. Canvas artboards S7, S11: https://claude.ai/artifact/RcqUJhho2nmv862s5tYH4S
 
@@ -14,3 +14,7 @@
 - [ ] All transcript-derived strings (tool and model names) render through the shared `textContent` helper.
 - [ ] 2-3 Quip variants per Slide, picked by the stat's value. Spicy and profane.
 - [ ] Screenshots of slides 7 and 11 match the S7 and S11 artboards. Departures are listed in the report.
+
+## Resolution
+
+Slides 7, 8, 10, 11 built in bin/template.html (commit 8c4f99b); layoutCounters now colours the second counter via .alt so the VS divider no longer breaks it.
