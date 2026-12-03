@@ -1,8 +1,8 @@
-# 16: Real-data browser check
+# 17: Real-data browser check
 
 **What to build:** The finished Wrap, generated from Parth's real transcripts, renders every Slide and both cards correctly, with the roast off and on.
 
-**Blocked by:** 10, 11, 12, 13, 14, 15.
+**Blocked by:** 10, 11, 12, 13, 14, 15, 16.
 
 **Status:** ready-for-agent
 
