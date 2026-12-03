@@ -15,7 +15,8 @@ export function run(dir, extra = [], env = {}) {
   const out = join(outDir, 'wrap.html');
   const r = spawnSync(process.execPath, [BIN, '--dir', dir, '--out', out, '--no-open', ...extra], {
     encoding: 'utf8',
-    env: { ...process.env, TZ: 'Asia/Kolkata', ...env },
+    // A missing claude by default, so no test reaches the real CLI; roast tests point this at the fake.
+    env: { ...process.env, TZ: 'Asia/Kolkata', CC_UNWRAPPED_CLAUDE: join(tmpdir(), 'ccu-no-claude'), ...env },
   });
   const html = existsSync(out) ? readFileSync(out, 'utf8') : null;
   return { status: r.status, stdout: r.stdout, stderr: r.stderr, text: r.stdout + r.stderr, out, html, stats: html && parseStats(html) };

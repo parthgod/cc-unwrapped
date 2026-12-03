@@ -2,11 +2,11 @@
 // cc-unwrapped: the whole node side in one file. Sections: reader, aggregator, roaster, page builder, CLI.
 // Later tickets add one top-level function per stat group (aggregator) and per Slide (template side).
 import { parseArgs } from 'node:util';
-import { createReadStream, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 // ---------------------------------------------------------------------------------------------
 // Transcript reader (pipeline stage 1)
@@ -158,8 +158,8 @@ function classifyRecord(rec, file, seen) {
 function makeAggregator(stats) {
   const seen = new Set();
   const promptSessions = new Set();
-  const st = { time: {}, work: {}, models: {}, words: {} };
-  const groups = (c) => { statTime(stats, c, st.time); statWork(stats, c, st.work); statModels(stats, c, st.models); statWords(stats, c, st.words); };
+  const st = { time: {}, work: {}, models: {}, words: {}, roast: { snippets: [], projectNames: new Set() } };
+  const groups = (c) => { statTime(stats, c, st.time); statWork(stats, c, st.work); statModels(stats, c, st.models); statWords(stats, c, st.words); collectRoastMaterial(c, st.roast); };
   return {
     add(rec, file) {
       const c = classifyRecord(rec, file, seen);
@@ -176,6 +176,8 @@ function makeAggregator(stats) {
       stats.comeBackLater = stats.sessions < 3;
       groups(null);
     },
+    // Snippets and every project name stay out of stats, so they can never reach the page.
+    roastMaterial: () => ({ snippets: topSnippets(st.roast.snippets), projectNames: [...st.roast.projectNames] }),
   };
 }
 
@@ -430,6 +432,141 @@ function fallbackArchetype(stats) {
 // Roaster (pipeline stages 3-5): added by the roast tickets
 // ---------------------------------------------------------------------------------------------
 
+// Snippet picker (stage 3). Each swear weighs 3, the ALL-CAPS ratio up to 4, each !!! or ??? 2, each why/no/wtf/again 1,
+// plus 1 for a short Prompt (<= 40 chars) that already scored. Ties keep the earlier Prompt.
+const SNIPPETS = 20, SNIPPET_CHARS = 80;
+const EXASPERATION = /\b(?:why|no|wtf|again)\b/g;
+function scorePrompt(text) {
+  const lower = text.toLowerCase();
+  let score = 0;
+  for (const k in SWEARS) score += 3 * countMatches(SWEARS[k], lower);
+  const letters = text.replace(/[^a-zA-Z]/g, '');
+  if (letters.length >= 6) score += (4 * letters.replace(/[^A-Z]/g, '').length) / letters.length;
+  score += 2 * (countMatches(/!!!/g, text) + countMatches(/\?\?\?/g, text));
+  score += countMatches(EXASPERATION, lower);
+  if (score > 0 && text.length <= 40) score += 1;
+  return score;
+}
+
+const bySpice = (a, b) => b.score - a.score || a.i - b.i;
+const topSnippets = (list) => list.sort(bySpice).slice(0, SNIPPETS).map((s) => s.text);
+
+// Not a stat group: it writes only to its own st (Snippets as a running top list, and every Session's project
+// name for the call-1 output check), never to stats.
+function collectRoastMaterial(c, st) {
+  if (!c) return;
+  if (c.session && typeof c.rec.cwd === 'string') {
+    const name = c.rec.cwd.split(/[\\/]/).filter(Boolean).pop();
+    if (name) st.projectNames.add(name);
+  }
+  if (!c.isPrompt) return;
+  st.n = (st.n ?? 0) + 1;
+  st.snippets.push({ score: scorePrompt(c.text), i: st.n, text: c.text.replace(/\s+/g, ' ').trim().slice(0, SNIPPET_CHARS) });
+  if (st.snippets.length >= 10 * SNIPPETS) st.snippets = st.snippets.sort(bySpice).slice(0, SNIPPETS);
+}
+
+// Roast input: an allowlist of named fields, never "stats minus X". Numbers, tool names with every
+// `MCP: <server>` as MCP, model families (raw ids can be proxy aliases), and the fixed word keys.
+const modelFamily = (id) => (/opus/i.test(id) ? 'Opus' : /sonnet/i.test(id) ? 'Sonnet' : /haiku/i.test(id) ? 'Haiku' : 'Other');
+function mergeShares(list, nameOf) {
+  const m = new Map();
+  for (const { name, share } of list) m.set(nameOf(name), (m.get(nameOf(name)) ?? 0) + share);
+  return [...m].map(([name, share]) => ({ name, share: Math.round(share * 1000) / 1000 }));
+}
+const pick = (obj, keys) => Object.fromEntries(keys.map((k) => [k, obj[k]]));
+
+function roastInput(s) {
+  return {
+    daysKept: s.range.daysKept,
+    ...pick(s, ['sessions', 'prompts', 'slashCommands', 'promptsPerDay', 'activeHours', 'peakHour', 'longestStreakDays', 'prs', 'interrupts', 'rejections', 'longestPromptChars']),
+    longestSessionMinutes: s.longestSession.minutes,
+    busiestDayPrompts: s.busiestDay.prompts,
+    linesAdded: s.lines.added,
+    linesRemoved: s.lines.removed,
+    tools: mergeShares(s.tools, (n) => (n.startsWith('MCP: ') ? 'MCP' : n)),
+    models: mergeShares(s.models, modelFamily),
+    tokens: pick(s.tokens, ['input', 'output', 'cacheRead', 'cacheWrite', 'cacheHitRate']),
+    apiCostUsd: s.apiCost.usd,
+    words: {
+      ...pick(s.words, Object.keys(WORDS)),
+      swears: Object.fromEntries(Object.keys(SWEARS).map((k) => [k, s.words.swears[k] ?? 0])),
+      swearsByWeekday: s.words.swearsByWeekday,
+    },
+  };
+}
+
+// Roaster (stage 4). The prompts ask for tighter targets than the validator allows (28/40, 60/90, 3 lines of 300/4 of 400).
+const ROAST_NOTICE = 'Roasting you with Claude (sends 20 short prompt snippets; --no-roast to skip)...';
+const ROAST_TIMEOUT_MS = 60_000;
+const WRITER = 'You are a savage, foul-mouthed comedy writer for "Claude Code Unwrapped", a Spotify-Wrapped-style recap of one '
+  + 'developer\'s Claude Code usage. You are not a coding assistant: use no tools and ask no questions. The user message is JSON '
+  + 'of aggregate usage stats: counts, hours, peakHour (0-23, local time), tool and model shares (0-1), token totals, '
+  + 'apiCostUsd, word counts, and swearsByWeekday (Monday first). Profanity is welcome. Never use real names of people, '
+  + 'companies, products or projects. Count characters silently before you answer: the reply is exactly one JSON object, '
+  + 'sent once, with nothing before or after it and no corrected second version.';
+const ARCHETYPE_PROMPT = `${WRITER}
+Write their persona title and a one-line roast for their share card.
+- archetype: starts with "THE", at most 28 characters, in the style of THE 2AM REFACTORER or THE SHELL GOBLIN.
+- cardLine: one sentence of at most 60 characters that mocks them with one specific number from the stats.
+Reply with only this JSON object, no other text: {"archetype": "...", "cardLine": "..."}`;
+const ROAST_PROMPT = `${WRITER} The JSON also has "snippets": short excerpts of prompts they typed, picked for rage.
+Write a short roast.
+- roast: at most 3 lines and at most 300 characters in total, lines separated by \\n. Quote or riff on one or two snippets and use one number from the stats. Be brutal and specific.
+Reply with only this JSON object, no other text: {"roast": "..."}`;
+
+// One `claude -p` run: argument array (no shell), JSON on stdin, a fresh temp dir as cwd. Returns the object
+// parsed from the first "{" to the last "}" of the CLI's `result`; throws with the reason line otherwise.
+function askClaude(system, input) {
+  const cwd = mkdtempSync(join(tmpdir(), 'cc-unwrapped-'));
+  try {
+    const r = spawnSync(process.env.CC_UNWRAPPED_CLAUDE || 'claude',
+      ['-p', '--safe-mode', '--output-format', 'json', '--tools', '', '--no-session-persistence', '--model', 'sonnet', '--system-prompt', system],
+      { cwd, input: JSON.stringify(input), encoding: 'utf8', timeout: ROAST_TIMEOUT_MS, maxBuffer: 1 << 20, windowsHide: true });
+    if (r.error?.code === 'ENOENT') throw new Error('claude is not installed');
+    if (r.error?.code === 'ETIMEDOUT') throw new Error(`claude timed out after ${ROAST_TIMEOUT_MS / 1000}s`);
+    if (r.error) throw new Error(`claude failed to start (${r.error.code ?? r.error.message})`);
+    if (r.status !== 0) throw new Error(`claude exited with code ${r.status ?? r.signal}; update Claude Code (versions without --safe-mode reject it)`);
+    let out;
+    try {
+      const { result } = JSON.parse(r.stdout);
+      out = JSON.parse(result.slice(result.indexOf('{'), result.lastIndexOf('}') + 1));
+    } catch { throw new Error('invalid output (no JSON object in the reply)'); }
+    if (out === null || typeof out !== 'object') throw new Error('invalid output (no JSON object in the reply)');
+    return out;
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+// Model output crosses a trust boundary: types, lengths, and no project name in what can reach the Share Card.
+function checkArchetype(out, projectNames) {
+  if (typeof out.archetype !== 'string' || typeof out.cardLine !== 'string') throw new Error('invalid output (no archetype or cardLine string)');
+  const title = out.archetype.trim().toUpperCase(), cardLine = out.cardLine.trim();
+  if (!title || title.length > 40) throw new Error(`invalid output (Archetype ${title.length} chars)`);
+  if (!cardLine || cardLine.length > 90) throw new Error(`invalid output (Card Line ${cardLine.length} chars)`);
+  const said = `${title}\n${cardLine}`.toLowerCase();
+  if (projectNames.some((n) => n.length >= 3 && said.includes(n.toLowerCase()))) throw new Error('the reply contains a project name');
+  return { title, cardLine, source: 'claude' };
+}
+
+function checkRoast(out) {
+  if (typeof out.roast !== 'string') throw new Error('invalid output (no roast string)');
+  const roast = out.roast.split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+  const lines = roast.split('\n').length;
+  if (!roast || lines > 4 || roast.length > 400) throw new Error(`invalid output (Roast ${lines} lines, ${roast.length} chars)`);
+  return roast;
+}
+
+// Call 1 sees the roast input only; call 2 adds the Snippets, and only its `roast` is kept. They fail independently.
+function roastWrap(stats, { snippets, projectNames }) {
+  const input = roastInput(stats);
+  console.error(ROAST_NOTICE);
+  try { stats.archetype = checkArchetype(askClaude(ARCHETYPE_PROMPT, input), projectNames); }
+  catch (e) { console.error(`Archetype: ${e.message}; using the Fallback Archetype.`); }
+  try { stats.roast = checkRoast(askClaude(ROAST_PROMPT, { ...input, snippets })); }
+  catch (e) { console.error(`Roast: ${e.message}; the Wrap goes without one.`); }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Page builder (pipeline stage 6)
 // ---------------------------------------------------------------------------------------------
@@ -495,6 +632,11 @@ async function main() {
   agg.finish();
   stats.archetype = { ...fallbackArchetype(stats), source: 'fallback' };
   stats.roast = null;
+  if (values['no-roast']) console.error('Roast off (--no-roast): using the Fallback Archetype.');
+  else {
+    if (tty) process.stderr.write('\n');
+    roastWrap(stats, agg.roastMaterial());
+  }
 
   writeFileSync(values.out, buildPage(stats));
   const secs = ((Date.now() - started) / 1000).toFixed(1);
