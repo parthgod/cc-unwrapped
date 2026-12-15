@@ -26,7 +26,7 @@ These hold in every change; a test guards each one that a test can reach.
 
 ### Issue tracker
 
-Local markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+Hybrid: findings and wayfinder maps are GitHub issues on `parthgod/cc-unwrapped`; specs in `docs/specs/`, spec tickets in `docs/tickets/` only while their branch lives. See `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 
